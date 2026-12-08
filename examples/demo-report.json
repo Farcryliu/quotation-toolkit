@@ -1,0 +1,463 @@
+{
+  "schema_version": "1.0.0",
+  "rule_version": "quotation_extraction_v4_1",
+  "model_output_format": "quote_compact_v1",
+  "mode": "demo",
+  "model": "内置样例",
+  "generated_at": "2026-12-08T08:38:28+00:00",
+  "disclaimer": "党籍标签仅代表外部 API 返回的公开资料及其自动匹配结果，未经人工核验，请人工验证。",
+  "summary": {
+    "articles_submitted": 3,
+    "articles_completed": 3,
+    "articles_failed": 0,
+    "total_quotes": 5,
+    "tagged_quotes": 3,
+    "coverage": 60.0,
+    "distribution": [
+      {
+        "label": "民主党",
+        "key": "democratic",
+        "count": 1,
+        "tagged_share": 33.3,
+        "all_share": 20.0
+      },
+      {
+        "label": "共和党",
+        "key": "republican",
+        "count": 1,
+        "tagged_share": 33.3,
+        "all_share": 20.0
+      },
+      {
+        "label": "独立人士",
+        "key": "independent",
+        "count": 1,
+        "tagged_share": 33.3,
+        "all_share": 20.0
+      },
+      {
+        "label": "其他党派",
+        "key": "other",
+        "count": 0,
+        "tagged_share": 0.0,
+        "all_share": 0.0
+      },
+      {
+        "label": "未确认党籍",
+        "key": "unconfirmed",
+        "count": 2,
+        "tagged_share": null,
+        "all_share": 40.0
+      }
+    ],
+    "unconfirmed": [
+      {
+        "label": "身份未披露",
+        "count": 1
+      },
+      {
+        "label": "机构或其他非个人信源",
+        "count": 1
+      }
+    ],
+    "sources": [
+      {
+        "source_name": "Kyrsten Sinema",
+        "wikidata_id": "Q1556541",
+        "entity_url": "https://www.wikidata.org/wiki/Q1556541",
+        "quotation_count": 2,
+        "article_count": 2,
+        "counts_by_type": {
+          "indirect": 1,
+          "direct": 1
+        },
+        "counts_by_party_or_status": {
+          "民主党": 1,
+          "独立人士": 1
+        },
+        "quotation_indexes": [
+          1,
+          3
+        ]
+      },
+      {
+        "source_name": "Centers for Disease Control and Prevention",
+        "wikidata_id": "Q583725",
+        "entity_url": "https://www.wikidata.org/wiki/Q583725",
+        "quotation_count": 1,
+        "article_count": 1,
+        "counts_by_type": {
+          "indirect": 1
+        },
+        "counts_by_party_or_status": {
+          "机构或其他非个人信源": 1
+        },
+        "quotation_indexes": [
+          4
+        ]
+      },
+      {
+        "source_name": "Donald Trump",
+        "wikidata_id": "Q22686",
+        "entity_url": "https://www.wikidata.org/wiki/Q22686",
+        "quotation_count": 1,
+        "article_count": 1,
+        "counts_by_type": {
+          "indirect": 1
+        },
+        "counts_by_party_or_status": {
+          "共和党": 1
+        },
+        "quotation_indexes": [
+          5
+        ]
+      },
+      {
+        "source_name": "UNKNOWN",
+        "wikidata_id": "",
+        "entity_url": "",
+        "quotation_count": 1,
+        "article_count": 1,
+        "counts_by_type": {
+          "indirect": 1
+        },
+        "counts_by_party_or_status": {
+          "身份未披露": 1
+        },
+        "quotation_indexes": [
+          2
+        ]
+      }
+    ]
+  },
+  "articles": [
+    {
+      "article_index": 1,
+      "title": "参议院表决安排",
+      "outlet": "演示媒体 A",
+      "published": "2022-11-15",
+      "status": "complete",
+      "quotation_count": 2,
+      "alignment_issues": 0,
+      "error": ""
+    },
+    {
+      "article_index": 2,
+      "title": "参议员登记声明",
+      "outlet": "演示媒体 B",
+      "published": "2022-12-09",
+      "status": "complete",
+      "quotation_count": 2,
+      "alignment_issues": 0,
+      "error": ""
+    },
+    {
+      "article_index": 3,
+      "title": "后续讨论安排",
+      "outlet": "演示媒体 A",
+      "published": "2022-12-12",
+      "status": "complete",
+      "quotation_count": 1,
+      "alignment_issues": 0,
+      "error": ""
+    }
+  ],
+  "quotations": [
+    {
+      "article_index": 1,
+      "outlet": "演示媒体 A",
+      "title": "参议院表决安排",
+      "published": "2022-11-15",
+      "source_name": "Kyrsten Sinema",
+      "source_mention": "Senator Kyrsten Sinema",
+      "reporting_cues": [
+        "said"
+      ],
+      "signal_basis": "explicit",
+      "quote_segments": [
+        "a vote was expected that week"
+      ],
+      "quotation_type": "indirect",
+      "sentences": [
+        {
+          "text": "Senator Kyrsten Sinema said that a vote was expected that week.",
+          "segments": [
+            {
+              "role": "source",
+              "text": "Senator Kyrsten Sinema"
+            },
+            {
+              "role": "plain",
+              "text": " "
+            },
+            {
+              "role": "cue",
+              "text": "said"
+            },
+            {
+              "role": "plain",
+              "text": " that "
+            },
+            {
+              "role": "object",
+              "text": "a vote was expected that week"
+            },
+            {
+              "role": "plain",
+              "text": "."
+            }
+          ]
+        }
+      ],
+      "alignment_needs_review": false,
+      "party": "Democratic Party",
+      "party_id": "Q29552",
+      "party_category": "democratic",
+      "party_status": "confirmed",
+      "party_as_of": "2022-11-15",
+      "wikidata_id": "Q1556541",
+      "entity_url": "https://www.wikidata.org/wiki/Q1556541",
+      "evidence_url": "https://www.wikidata.org/wiki/Q1556541#P102",
+      "reference_urls": [
+        "https://www.azcentral.com/story/opinion/op-ed/2022/12/09/sen-kyrsten-sinema-of-arizona-why-im-registering-as-an-independent/69712395007/"
+      ],
+      "statement_ids": []
+    },
+    {
+      "article_index": 1,
+      "outlet": "演示媒体 A",
+      "title": "参议院表决安排",
+      "published": "2022-11-15",
+      "source_name": "UNKNOWN",
+      "source_mention": "An unnamed staff member",
+      "reporting_cues": [
+        "said"
+      ],
+      "signal_basis": "explicit",
+      "quote_segments": [
+        "the timing could still change"
+      ],
+      "quotation_type": "indirect",
+      "sentences": [
+        {
+          "text": "An unnamed staff member said that the timing could still change.",
+          "segments": [
+            {
+              "role": "source",
+              "text": "An unnamed staff member"
+            },
+            {
+              "role": "plain",
+              "text": " "
+            },
+            {
+              "role": "cue",
+              "text": "said"
+            },
+            {
+              "role": "plain",
+              "text": " that "
+            },
+            {
+              "role": "object",
+              "text": "the timing could still change"
+            },
+            {
+              "role": "plain",
+              "text": "."
+            }
+          ]
+        }
+      ],
+      "alignment_needs_review": false,
+      "party": "",
+      "party_id": "",
+      "party_category": "",
+      "party_status": "anonymous",
+      "party_as_of": "",
+      "wikidata_id": "",
+      "entity_url": "",
+      "evidence_url": "",
+      "reference_urls": [],
+      "statement_ids": []
+    },
+    {
+      "article_index": 2,
+      "outlet": "演示媒体 B",
+      "title": "参议员登记声明",
+      "published": "2022-12-09",
+      "source_name": "Kyrsten Sinema",
+      "source_mention": "Kyrsten Sinema",
+      "reporting_cues": [
+        "wrote"
+      ],
+      "signal_basis": "explicit",
+      "quote_segments": [
+        "I registered as an Arizona independent."
+      ],
+      "quotation_type": "direct",
+      "sentences": [
+        {
+          "text": "Kyrsten Sinema wrote “I registered as an Arizona independent.”",
+          "segments": [
+            {
+              "role": "source",
+              "text": "Kyrsten Sinema"
+            },
+            {
+              "role": "plain",
+              "text": " "
+            },
+            {
+              "role": "cue",
+              "text": "wrote"
+            },
+            {
+              "role": "plain",
+              "text": " “"
+            },
+            {
+              "role": "object",
+              "text": "I registered as an Arizona independent."
+            },
+            {
+              "role": "plain",
+              "text": "”"
+            }
+          ]
+        }
+      ],
+      "alignment_needs_review": false,
+      "party": "independent politician",
+      "party_id": "Q327591",
+      "party_category": "independent",
+      "party_status": "confirmed",
+      "party_as_of": "2022-12-09",
+      "wikidata_id": "Q1556541",
+      "entity_url": "https://www.wikidata.org/wiki/Q1556541",
+      "evidence_url": "https://www.wikidata.org/wiki/Q1556541#P102",
+      "reference_urls": [
+        "https://www.azcentral.com/story/opinion/op-ed/2022/12/09/sen-kyrsten-sinema-of-arizona-why-im-registering-as-an-independent/69712395007/"
+      ],
+      "statement_ids": []
+    },
+    {
+      "article_index": 2,
+      "outlet": "演示媒体 B",
+      "title": "参议员登记声明",
+      "published": "2022-12-09",
+      "source_name": "Centers for Disease Control and Prevention",
+      "source_mention": "the Centers for Disease Control and Prevention",
+      "reporting_cues": [
+        "reported"
+      ],
+      "signal_basis": "explicit",
+      "quote_segments": [
+        "a separate update would be published the following week"
+      ],
+      "quotation_type": "indirect",
+      "sentences": [
+        {
+          "text": "the Centers for Disease Control and Prevention reported that a separate update would be published the following week.",
+          "segments": [
+            {
+              "role": "source",
+              "text": "the Centers for Disease Control and Prevention"
+            },
+            {
+              "role": "plain",
+              "text": " "
+            },
+            {
+              "role": "cue",
+              "text": "reported"
+            },
+            {
+              "role": "plain",
+              "text": " that "
+            },
+            {
+              "role": "object",
+              "text": "a separate update would be published the following week"
+            },
+            {
+              "role": "plain",
+              "text": "."
+            }
+          ]
+        }
+      ],
+      "alignment_needs_review": false,
+      "party": "",
+      "party_id": "",
+      "party_category": "",
+      "party_status": "not_applicable",
+      "party_as_of": "2022-12-09",
+      "wikidata_id": "Q583725",
+      "entity_url": "https://www.wikidata.org/wiki/Q583725",
+      "evidence_url": "",
+      "reference_urls": [],
+      "statement_ids": []
+    },
+    {
+      "article_index": 3,
+      "outlet": "演示媒体 A",
+      "title": "后续讨论安排",
+      "published": "2022-12-12",
+      "source_name": "Donald Trump",
+      "source_mention": "Donald Trump",
+      "reporting_cues": [
+        "said"
+      ],
+      "signal_basis": "explicit",
+      "quote_segments": [
+        "he would discuss the issue later"
+      ],
+      "quotation_type": "indirect",
+      "sentences": [
+        {
+          "text": "Donald Trump said that he would discuss the issue later.",
+          "segments": [
+            {
+              "role": "source",
+              "text": "Donald Trump"
+            },
+            {
+              "role": "plain",
+              "text": " "
+            },
+            {
+              "role": "cue",
+              "text": "said"
+            },
+            {
+              "role": "plain",
+              "text": " that "
+            },
+            {
+              "role": "object",
+              "text": "he would discuss the issue later"
+            },
+            {
+              "role": "plain",
+              "text": "."
+            }
+          ]
+        }
+      ],
+      "alignment_needs_review": false,
+      "party": "Republican Party",
+      "party_id": "Q29468",
+      "party_category": "republican",
+      "party_status": "confirmed",
+      "party_as_of": "2022-12-12",
+      "wikidata_id": "Q22686",
+      "entity_url": "https://www.wikidata.org/wiki/Q22686",
+      "evidence_url": "https://www.wikidata.org/wiki/Q22686#P102",
+      "reference_urls": [
+        "https://www.wikidata.org/wiki/Q22686#P102"
+      ],
+      "statement_ids": []
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Quotation Toolkit report 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "rule_version", "model_output_format", "mode", "model", "generated_at", "disclaimer", "summary", "articles", "quotations"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "rule_version": {"enum": ["quotation_extraction_v4", "quotation_extraction_v4_1"]},
+    "model_output_format": {"const": "quote_compact_v1"},
+    "mode": {"enum": ["live", "demo"]},
+    "model": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "disclaimer": {"type": "string"},
+    "summary": {"$ref": "#/$defs/summary"},
+    "articles": {"type": "array", "items": {"$ref": "#/$defs/article"}},
+    "quotations": {"type": "array", "items": {"$ref": "#/$defs/quotation"}}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "index": {"type": "integer", "minimum": 1},
+    "percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+    "date_or_empty": {"anyOf": [{"const": ""}, {"type": "string", "format": "date"}]},
+    "party_category": {"enum": ["democratic", "republican", "independent", "other"]},
+    "strings": {"type": "array", "items": {"type": "string"}},
+    "counts": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}},
+    "article": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["article_index", "title", "outlet", "published", "status", "quotation_count", "alignment_issues", "error"],
+      "properties": {
+        "article_index": {"$ref": "#/$defs/index"},
+        "title": {"type": "string"},
+        "outlet": {"type": "string"},
+        "published": {"$ref": "#/$defs/date_or_empty"},
+        "status": {"enum": ["complete", "failed"]},
+        "quotation_count": {"$ref": "#/$defs/count"},
+        "alignment_issues": {"$ref": "#/$defs/count"},
+        "error": {"type": "string"}
+      }
+    },
+    "sentence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "segments"],
+      "properties": {
+        "text": {"type": "string"},
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "text"],
+            "properties": {
+              "role": {"enum": ["source", "cue", "object", "plain"]},
+              "text": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "quotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["article_index", "outlet", "title", "published", "source_name", "source_mention", "reporting_cues", "signal_basis", "quote_segments", "quotation_type", "sentences", "alignment_needs_review", "party", "party_id", "party_category", "party_status", "party_as_of", "wikidata_id", "entity_url", "evidence_url", "reference_urls", "statement_ids"],
+      "properties": {
+        "article_index": {"$ref": "#/$defs/index"},
+        "outlet": {"type": "string"},
+        "title": {"type": "string"},
+        "published": {"$ref": "#/$defs/date_or_empty"},
+        "source_name": {"type": "string"},
+        "source_mention": {"type": "string"},
+        "reporting_cues": {"$ref": "#/$defs/strings"},
+        "signal_basis": {"enum": ["explicit", "inherited", "omitted", "unknown"]},
+        "quote_segments": {"$ref": "#/$defs/strings"},
+        "quotation_type": {"enum": ["direct", "indirect", "mixed", "unknown"]},
+        "sentences": {"type": "array", "items": {"$ref": "#/$defs/sentence"}},
+        "alignment_needs_review": {"type": "boolean"},
+        "party": {"type": "string"},
+        "party_id": {"type": "string"},
+        "party_category": {"anyOf": [{"const": ""}, {"$ref": "#/$defs/party_category"}]},
+        "party_status": {"enum": ["confirmed", "undated", "conflict", "no_record", "unmatched", "ambiguous", "not_applicable", "anonymous", "unavailable", "timeout", "unverified_anchor"]},
+        "party_as_of": {"$ref": "#/$defs/date_or_empty"},
+        "wikidata_id": {"type": "string"},
+        "entity_url": {"type": "string"},
+        "evidence_url": {"type": "string"},
+        "reference_urls": {"$ref": "#/$defs/strings"},
+        "statement_ids": {"$ref": "#/$defs/strings"}
+      }
+    },
+    "source_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_name", "wikidata_id", "entity_url", "quotation_count", "article_count", "counts_by_type", "counts_by_party_or_status", "quotation_indexes"],
+      "properties": {
+        "source_name": {"type": "string"},
+        "wikidata_id": {"type": "string"},
+        "entity_url": {"type": "string"},
+        "quotation_count": {"$ref": "#/$defs/count"},
+        "article_count": {"$ref": "#/$defs/count"},
+        "counts_by_type": {"$ref": "#/$defs/counts"},
+        "counts_by_party_or_status": {"$ref": "#/$defs/counts"},
+        "quotation_indexes": {"type": "array", "items": {"$ref": "#/$defs/index"}, "uniqueItems": true}
+      }
+    },
+    "distribution_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "count", "tagged_share", "all_share"],
+      "properties": {
+        "key": {"anyOf": [{"const": "unconfirmed"}, {"$ref": "#/$defs/party_category"}]},
+        "label": {"type": "string"},
+        "count": {"$ref": "#/$defs/count"},
+        "tagged_share": {"$ref": "#/$defs/percent"},
+        "all_share": {"$ref": "#/$defs/percent"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["articles_submitted", "articles_completed", "articles_failed", "total_quotes", "tagged_quotes", "coverage", "distribution", "unconfirmed", "sources"],
+      "properties": {
+        "articles_submitted": {"$ref": "#/$defs/count"},
+        "articles_completed": {"$ref": "#/$defs/count"},
+        "articles_failed": {"$ref": "#/$defs/count"},
+        "total_quotes": {"$ref": "#/$defs/count"},
+        "tagged_quotes": {"$ref": "#/$defs/count"},
+        "coverage": {"$ref": "#/$defs/percent"},
+        "distribution": {"type": "array", "items": {"$ref": "#/$defs/distribution_row"}},
+        "unconfirmed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "count"],
+            "properties": {"label": {"type": "string"}, "count": {"$ref": "#/$defs/count"}}
+          }
+        },
+        "sources": {"type": "array", "items": {"$ref": "#/$defs/source_group"}}
+      }
+    }
+  }
+}

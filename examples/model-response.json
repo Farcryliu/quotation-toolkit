@@ -1,0 +1,15 @@
+{
+  "id": "chatcmpl-demo",
+  "object": "chat.completion",
+  "model": "example-chat-model",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"article_id\": \"A001\", \"entities\": [{\"id\": \"E1\", \"name\": \"Kyrsten Sinema\", \"anchor\": [\"P1\", \"Senator Kyrsten Sinema\"]}, {\"id\": \"E2\", \"name\": \"UNKNOWN\", \"anchor\": [\"P2\", \"An unnamed staff member\"]}], \"quotes\": [{\"id\": \"Q1\", \"source\": \"E1\", \"mention\": [\"P1\", \"Senator Kyrsten Sinema\"], \"signals\": [[\"P1\", \"said\"]], \"content\": [[\"P1\", \"a vote was expected that week\"]], \"context\": [\"P1\"], \"type\": \"indirect\"}, {\"id\": \"Q2\", \"source\": \"E2\", \"mention\": [\"P2\", \"An unnamed staff member\"], \"signals\": [[\"P2\", \"said\"]], \"content\": [[\"P2\", \"the timing could still change\"]], \"context\": [\"P2\"], \"type\": \"indirect\"}], \"review\": []}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!src/
+!src/quotation_toolkit/
+!src/quotation_toolkit/*.py
+!src/quotation_toolkit/data/
+!src/quotation_toolkit/data/**
+!web/
+!web/quotation_web/
+!web/quotation_web/*.py
+!web/quotation_web/static/
+!web/quotation_web/static/**

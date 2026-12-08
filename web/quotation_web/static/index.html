@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>引述与信源分析</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap brand"><span class="brand-icon" aria-hidden="true">“</span><span>引述与信源分析</span></div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>谁在新闻中发声？</h1>
+        <p>提取英文新闻中的引述，汇总信源和可查证的党籍。</p>
+      </div>
+      <button class="button secondary" id="demo" type="button">运行离线样例</button>
+    </section>
+    <div class="workspace">
+      <aside class="panel input-panel" aria-label="输入文本与模型连接">
+        <form id="input-form">
+          <section class="input-section model-connection" aria-labelledby="connection-title">
+            <div class="connection-heading">
+              <h2 id="connection-title">模型连接</h2>
+              <span class="connection-badge" id="connection-status">未连接</span>
+            </div>
+            <p class="connection-intro">支持 OpenAI 兼容的聊天补全接口。</p>
+            <div class="field">
+              <label for="base-url">API 地址</label>
+              <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
+                spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
+              <p class="helper" id="address-help">可粘贴 Base URL 或完整的 /chat/completions 地址。</p>
+            </div>
+            <div class="field">
+              <label for="key">API Key</label>
+              <div class="key-row">
+                <input type="password" id="key" placeholder="粘贴 API Key" autocomplete="off" spellcheck="false" maxlength="1024">
+                <button type="button" class="key-toggle" id="key-toggle" aria-label="显示 API Key" aria-controls="key">显示</button>
+              </div>
+            </div>
+            <div class="field model-field" id="model-field" hidden>
+              <label for="model">可用模型</label>
+              <select id="model"></select>
+            </div>
+            <div class="field model-field" id="manual-field" hidden>
+              <label for="model-id">模型 ID</label>
+              <input id="model-id" type="text" placeholder="填入服务商提供的模型 ID" spellcheck="false" autocomplete="off" maxlength="251">
+            </div>
+            <button class="button primary connect-button" id="verify" type="button" disabled>连接模型</button>
+            <p class="helper destination" id="destination" hidden></p>
+            <p class="helper connection" id="connection" aria-live="polite"></p>
+          </section>
+          <section class="input-section articles-input">
+            <div class="section-heading">
+              <h2>文章</h2>
+              <div class="input-actions">
+                <button class="text-button" id="sample" type="button">填入示例</button>
+                <label for="files" class="file-label" id="file-label">导入 .txt</label>
+              </div>
+            </div>
+            <input id="files" class="file-input" type="file" accept=".txt,text/plain" multiple>
+            <div id="inputs"></div>
+            <button class="button secondary add" id="add" type="button">＋ 添加文章</button>
+          </section>
+          <div class="input-section run-controls">
+            <button class="button primary" id="run" type="submit" disabled>提取引述</button>
+            <p class="helper" id="form-error" role="status"></p>
+          </div>
+        </form>
+      </aside>
+      <div class="results">
+        <div class="result-actions">
+          <div class="run-state">
+            <span class="state-dot" id="state-dot" aria-hidden="true"></span>
+            <span id="progress" aria-live="polite">等待分析</span>
+          </div>
+        </div>
+        <div id="report" class="report">
+          <div class="report-header" id="report-heading" hidden>
+            <h2>引述与信源报告</h2><p id="report-meta"></p>
+          </div>
+          <p class="demo-note" id="demo-note" hidden>离线样例使用示意文本和预置的 Wikidata 记录，未调用模型或外部 API。</p>
+          <div class="metric-grid">
+            <div class="metric"><span>已处理文章</span><strong id="article-count">—</strong></div>
+            <div class="metric"><span>引述总数</span><strong id="quote-count">—</strong></div>
+            <div class="metric"><span>信源分组</span><strong id="source-count">—</strong></div>
+            <div class="metric metric-highlight"><span>党籍匹配覆盖率</span><strong id="coverage">—</strong></div>
+          </div>
+          <section class="panel result-panel">
+            <div class="section-heading"><h2>引述信源的党派分布</h2><span class="meta" id="distribution-base"></span></div>
+            <div class="table-scroll">
+              <table class="distribution">
+                <thead><tr><th scope="col">党籍</th><th scope="col">引述数</th><th scope="col">占已确认党籍</th><th scope="col">占全部引述</th></tr></thead>
+                <tbody id="distribution"></tbody>
+              </table>
+            </div>
+            <p class="helper details-line" id="unconfirmed"></p>
+            <p class="notice" id="disclaimer">党籍标签仅代表外部 API 返回的公开资料及其自动匹配结果，未经人工核验，请人工验证。</p>
+          </section>
+          <section class="panel result-panel source-panel">
+            <div class="section-heading"><h2>信源汇总</h2><span class="meta" id="source-summary"></span></div>
+            <div class="legend" aria-label="原文高亮图例">
+              <span class="mark-source">信息源</span>
+              <span class="mark-cue">引述动词</span>
+              <span class="mark-object">宾语</span>
+            </div>
+            <div id="sources" class="source-list"><p class="empty">运行分析后显示信源和原文。</p></div>
+            <ul class="batch-issues" id="batch-issues" hidden></ul>
+          </section>
+        </div>
+        <section class="panel download-panel" aria-labelledby="download-title">
+          <div class="download-heading">
+            <h2 id="download-title">下载处理结果</h2>
+            <p class="helper" id="download-state" aria-live="polite">分析结束后可下载。</p>
+          </div>
+          <div class="download-actions">
+            <button class="button primary" data-format="csv" type="button" disabled>CSV 数据表</button>
+            <button class="button secondary" data-format="json" type="button" disabled>JSON 数据</button>
+            <button class="button secondary" data-format="html" type="button" disabled>HTML 报告</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

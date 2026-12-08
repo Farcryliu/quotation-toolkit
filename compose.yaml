@@ -1,0 +1,16 @@
+services:
+  quotations:
+    build: .
+    image: quotation-web:0.1.5
+    ports:
+      - "127.0.0.1:${QUOTATION_PORT:-8080}:8080"
+    environment:
+      GEMMA_API_BASE_URL: "${GEMMA_API_BASE_URL:-}"
+      GEMMA_MODEL: "${GEMMA_MODEL:-google/gemma-4-31B-it}"
+      GEMMA_JSON_MODE: "${GEMMA_JSON_MODE:-auto}"
+      GEMMA_DISABLE_THINKING: "${GEMMA_DISABLE_THINKING:-1}"
+      GEMMA_MAX_TOKENS: "${GEMMA_MAX_TOKENS:-4096}"
+      GEMMA_RETRY_TOKENS: "${GEMMA_RETRY_TOKENS:-8192}"
+      GEMMA_TIMEOUT: "${GEMMA_TIMEOUT:-120}"
+      WIKIDATA_USER_AGENT: "${WIKIDATA_USER_AGENT:-QuotationSourceDemo/1.0 (local research demonstration)}"
+      WIKIDATA_HTTPS_PROXY: "${WIKIDATA_HTTPS_PROXY:-}"
