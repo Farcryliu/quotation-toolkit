@@ -71,6 +71,7 @@ const I18N = {
     "conn.serverKeyIntro": "本站已配置服务端密钥：密钥不经过浏览器，填好地址即可连接。",
     "batch.title": "关键词批量检索",
     "batch.meta": "美国新闻 · Bing + Google",
+    "batch.linkHint": "标题都是链接：点一下就能前往原文网页查阅。",
     "batch.clear": "清空",
     "batch.search": "检索",
     "batch.placeholder": "英文关键词，如 tariff、Senate vote",
@@ -295,6 +296,7 @@ const I18N = {
     "conn.serverKeyIntro": "This site uses a server-side key: it never reaches the browser—just enter the endpoint and connect.",
     "batch.title": "Batch keyword search",
     "batch.meta": "US news · Bing + Google",
+    "batch.linkHint": "Every title is a link — click one to read the original article.",
     "batch.clear": "Clear",
     "batch.search": "Search",
     "batch.placeholder": "English keywords, e.g. tariff, Senate vote",
@@ -1151,6 +1153,7 @@ function renderBatchResults() {
   toggle.textContent = expanded ? t("batch.collapse") : t("batch.expand", { n: batchItems.length });
   toggle.setAttribute("aria-expanded", String(expanded));
   $("batch-clear").hidden = !batchItems.length;
+  $("batch-hint").hidden = !batchItems.length;
 }
 
 async function searchBatch() {

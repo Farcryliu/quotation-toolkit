@@ -211,6 +211,9 @@ a { color: var(--brand); text-underline-offset: 3px; }
 .batch-copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
 .batch-copy a { color: var(--ink); overflow-wrap: anywhere; }
 .batch-copy .meta { font-size: 12px; color: var(--muted); }
+.batch-hint { display: inline-block; margin: 4px 0 0; padding: 3px 9px; border-radius: 999px; background: #eaf2ed; color: #1d4b3c; font-size: 12px; font-weight: 650; }
+.batch-hint::before { content: "↗ "; }
+.batch-hint[hidden] { display: none; }
 .url-import .button { grid-column: 2; width: auto; white-space: nowrap; }
 .fetch-status.good { color: var(--brand); }
 .fetch-status.bad { color: var(--negative); }
