@@ -218,9 +218,9 @@ const I18N = {
     "party.none": "未确认党籍",
     "chip.unconfirmed": "未确认",
     "source.undisclosed": "身份未披露",
-    "source.quotesCount": "{n} 条引述",
     "source.articlesCount": "{n} 篇文章",
     "source.status": "{label} {n} 条",
+    "source.statedParty": "{party}（原文标注）",
     "source.cueTitle": "原文依据：{cue}",
     "source.wikidataLink": "Wikidata 信源条目",
     "outlet.unknown": "未注明媒体",
@@ -486,9 +486,9 @@ const I18N = {
     "party.none": "Unconfirmed affiliation",
     "chip.unconfirmed": "Unconfirmed",
     "source.undisclosed": "Identity undisclosed",
-    "source.quotesCount": "{n} quotations",
     "source.articlesCount": "{n} articles",
     "source.status": "{label}: {n}",
+    "source.statedParty": "{party} (stated in article)",
     "source.cueTitle": "Evidence: {cue}",
     "source.wikidataLink": "Wikidata entity",
     "outlet.unknown": "Unspecified outlet",
@@ -589,6 +589,8 @@ const sectionKeys = { democratic: "party.democratic", republican: "party.republi
 const roleKeys = { source: "role.source", cue: "role.cue", object: "role.object" };
 const quoteTypeKeys = { direct: "quote.direct", indirect: "quote.indirect", mixed: "quote.mixed" };
 const statusKeys = {
+  "民主党": "party.democratic", "共和党": "party.republican",
+  "独立人士": "party.independent", "其他党派": "party.other",
   "已确认": "status.confirmed", "API 资料匹配": "status.confirmed", "原文标注": "status.stated",
   "党籍记录冲突": "status.conflict", "范围冲突": "status.conflict",
   "同名待确认": "status.ambiguous", "身份待确认": "status.unmatched",
@@ -604,6 +606,12 @@ const statusKeys = {
 
 function localizeStatus(label) {
   return Object.hasOwn(statusKeys, label) ? t(statusKeys[label]) : label;
+}
+
+function localizeSourceUpdate(label) {
+  const statedSuffix = "（原文标注）";
+  if (!label.endsWith(statedSuffix)) return localizeStatus(label);
+  return t("source.statedParty", { party: localizeStatus(label.slice(0, -statedSuffix.length)) });
 }
 
 // The API replies in Chinese. Translate the common messages so the English UI never shows Chinese.
@@ -1520,10 +1528,10 @@ function sourceEvidence(group, isOpen) {
   const caption = el("span", null, "source-heading");
   const label = group.name === "UNKNOWN" ? t("source.undisclosed") : group.name;
   const statuses = Object.entries(group.updates).map(([name, value]) =>
-    t("source.status", { label: localizeStatus(name), n: value }));
+    t("source.status", { label: localizeSourceUpdate(name), n: formatNum(value) }));
   if (group.category) caption.append(el("span", partyLabel(group.category), "party-chip " + group.category));
   caption.append(el("strong", label),
-    el("span", [t("source.quotesCount", { n: group.quotes }), t("source.articlesCount", { n: group.articles }),
+    el("span", [quotationCountLabel(group.quotes), articleCountLabel(group.articles),
       ...statuses].join(" · "), "meta"));
   summary.append(caption);
   details.append(summary);
@@ -1582,9 +1590,7 @@ function renderBreakdowns(batch) {
   const outlet = outletViews.get(selectedOutlet);
   const data = outlet?.summary || batch;
   const count = outlet?.article_count ?? articles.size;
-  const articleCount = count === 1 ? t("outlet.oneArticle") : t("source.articlesCount", { n: formatNum(count) });
-  const quoteCount = data.total_quotes === 1 ? t("party.quoteOne") : t("party.quoteMany", { n: formatNum(data.total_quotes) });
-  $("outlet-caption").textContent = [articleCount, quoteCount].join(" · ");
+  $("outlet-caption").textContent = [articleCountLabel(count), quotationCountLabel(data.total_quotes)].join(" · ");
   $("distribution-base").textContent = t("dist.matched", { tagged: data.tagged_quotes, total: data.total_quotes });
   $("distribution").replaceChildren(...data.distribution.map((party) => {
     const row = el("tr");
@@ -1598,10 +1604,17 @@ function renderBreakdowns(batch) {
   renderSources(data.sources);
 }
 
+function articleCountLabel(count) {
+  return count === 1 ? t("outlet.oneArticle") : t("source.articlesCount", { n: formatNum(count) });
+}
+
+function quotationCountLabel(count) {
+  return count === 1 ? t("party.quoteOne") : t("party.quoteMany", { n: formatNum(count) });
+}
+
 function partyHeading(people, quotes) {
   const peopleText = people === 1 ? t("party.peopleOne") : t("party.peopleMany", { n: people });
-  const quotesText = quotes === 1 ? t("party.quoteOne") : t("party.quoteMany", { n: quotes });
-  return t("party.headingParts", { people: peopleText, quotes: quotesText });
+  return t("party.headingParts", { people: peopleText, quotes: quotationCountLabel(quotes) });
 }
 
 function renderSources(groups) {
