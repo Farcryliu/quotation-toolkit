@@ -231,9 +231,9 @@ const I18N = {
     "status.anonymous": "身份未披露"
   },
   en: {
-    "app.title": "搜信源 · US News Quotations & Source Analysis",
-    "brand.name": "搜信源",
-    "brand.sub": "Quotations & source analysis",
+    "app.title": "NewsQuote · US News Quotations & Source Analysis",
+    "brand.name": "NewsQuote",
+    "brand.sub": "US news quotations & source analysis",
     "lang.enLabel": "EN",
     "lang.zhLabel": "中文",
     "lang.toEn": "Switch to English",
