@@ -52,6 +52,18 @@ class PartyTests(unittest.TestCase):
         self.assertEqual((wiki.resolve(org, "2026-12-01")["status"],
                           wiki.resolve(org, "2026-12-01")["category"]), ("stated", "democratic"))
 
+    def test_party_stated_in_quote_sentence_skips_wikidata(self):
+        def never(_):
+            raise AssertionError("Wikidata must not be queried when the quote sentence states the party")
+
+        wiki = Wikidata(never)
+        source = {"name": "Charles Schumer", "anchor": "", "descriptions": [], "mentions": [],
+                  "context": ['Earlier Friday, New York Senator Charles Schumer, a Democrat, said his office was '
+                              '"working around the clock" to secure visas.']}
+        result = wiki.resolve(source, "2026-12-04")
+        self.assertEqual((result["status"], result["category"], result["cue"]),
+                         ("stated", "democratic", "Democrat"))
+
     def test_cue_ignores_non_party_words(self):
         self.assertIsNone(party_cue("D-Day commemorations"))
         self.assertIsNone(party_cue("independent investigation"))

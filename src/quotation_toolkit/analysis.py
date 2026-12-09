@@ -49,15 +49,28 @@ def extracted_article(article, draft):
         signal_spans = quote["signal_spans"]
         content_spans = quote["content_spans"]
         cue_missing = quote["signal_basis"] != "omitted" and (not signal_spans or not all(signal_spans))
+        windows = quote_sentences(article["text"], sentences, quote)
         quotes.append({
             "id": f"Q{index}", "type": quote["type"] if isinstance(quote["type"], str) else "",
             "source": source_id, "mention": mentioned,
             "signals": [runner.span_text(article, span) for span in signal_spans if span],
             "signal_basis": quote["signal_basis"],
             "content": [runner.span_text(article, span) for span in content_spans if span],
-            "sentences": quote_sentences(article["text"], sentences, quote),
+            "sentences": windows,
             "needs_alignment": cue_missing or not content_spans or not all(content_spans),
         })
+        # The sentence that names the source often states the party too
+        # ("Sen. Charles Schumer, a Democrat, said ..."), so hand it to the
+        # affiliation step and an explicit party label never needs Wikidata.
+        tokens = {token for token in normalize_name(source["name"]).split() if len(token) > 3}
+        if tokens:
+            context = source.setdefault("context", [])
+            for window in windows:
+                text = window["text"]
+                if text in context or not any(token in text.casefold() for token in tokens):
+                    continue
+                if len(context) < 4:
+                    context.append(text)
     used_sources = {quote["source"] for quote in quotes}
     return {**article_result(article), "status": "enriching", "quotes": quotes,
             "sources": {key: value for key, value in entities.items() if key in used_sources},

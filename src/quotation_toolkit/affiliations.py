@@ -327,17 +327,17 @@ class Wikidata:
         name = source["name"].strip()
         if not name or name.upper() == "UNKNOWN":
             return outcome("anonymous")
-        if not source["anchor"] and not source["descriptions"]:
-            return outcome("unverified_anchor")
         if len(name) > 180:
             return outcome("unmatched")
-        cue = party_cue(" ".join([name, " ".join(source.get("mentions", [])), source["anchor"],
-                                  *source["descriptions"]]))
+        cue = party_cue(" ".join([name, " ".join(source.get("mentions", [])), source.get("anchor", ""),
+                                  *source.get("descriptions", []), *source.get("context", [])]))
         if cue:
             category, phrase = cue
             return outcome("stated", name=name, qid="", entity_url="", evidence_url="", category=category,
                            party=CUE_PARTY_NAMES[category], cue=phrase, references=[], statement_ids=[],
                            identity_hint="原文已写明党派，无需查询 Wikidata", as_of=published)
+        if not source["anchor"] and not source["descriptions"]:
+            return outcome("unverified_anchor")
         if looks_like_organization(name):
             return outcome("not_applicable", name=name,
                            identity_hint="机构名称，不按个人党籍处理")

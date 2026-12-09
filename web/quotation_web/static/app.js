@@ -100,6 +100,8 @@ const I18N = {
     "articles.tabSearch": "搜索",
     "articles.uploadNote": "上传文件后，点「提取引述」开始分析。",
     "upload.ready": "上传成功 · {n} 篇待分析",
+    "upload.untitled": "未命名文章",
+    "upload.more": "还有 {n} 篇…",
     "upload.replace": "更换文件",
     "upload.clear": "清除文件",
     "upload.articleLimit": "每批最多可分析 {n} 篇文章。",
@@ -368,6 +370,8 @@ const I18N = {
     "articles.tabSearch": "Search",
     "articles.uploadNote": "Upload your files, then select Extract quotations.",
     "upload.ready": "Upload complete · {n} ready for analysis",
+    "upload.untitled": "Untitled article",
+    "upload.more": "{n} more…",
     "upload.replace": "Replace files",
     "upload.clear": "Clear files",
     "upload.articleLimit": "A batch can contain up to {n} articles.",
@@ -606,6 +610,14 @@ const statusKeys = {
 
 function localizeStatus(label) {
   return Object.hasOwn(statusKeys, label) ? t(statusKeys[label]) : label;
+}
+
+// A network hiccup is operational noise for the reader: the quote is still
+// shown, so do not decorate the card with "Wikidata unavailable".
+const quietStatusKeys = new Set(["status.unavailable", "status.timeout", "status.ratelimited", "status.pending"]);
+
+function isQuietStatus(label) {
+  return quietStatusKeys.has(statusKeys[label] || "");
 }
 
 function localizeSourceUpdate(label) {
@@ -933,6 +945,7 @@ function renderUploadState(textCount, inputLocked) {
   $("open-import").textContent = t(hasUpload ? "upload.replace" : "articles.import");
   $("clear-upload").hidden = !hasUpload;
   $("clear-upload").disabled = inputLocked;
+  renderUploadedList();
 
   const summary = $("run-summary");
   const overLimit = n + textCount > maxUploadArticles;
@@ -941,6 +954,30 @@ function renderUploadState(textCount, inputLocked) {
   if (overLimit) summary.textContent = t("upload.articleLimit", { n: formatNum(maxUploadArticles) });
   else if (textCount) summary.textContent = t("upload.mixed", { files: formatNum(n), text: formatNum(textCount) });
   else summary.textContent = t("upload.queued", { n: formatNum(n) });
+}
+
+function renderUploadedList() {
+  const list = $("uploaded-list");
+  if (!list) return;
+  list.hidden = !uploadedRows.length;
+  if (!uploadedRows.length) {
+    list.replaceChildren();
+    return;
+  }
+  const items = uploadedRows.slice(0, 8).map((row) => {
+    const item = el("li", null, "uploaded-item");
+    const title = row.article.title || t("upload.untitled");
+    const name = el("span", title, "uploaded-title");
+    name.title = title;
+    item.append(name);
+    const meta = [row.article.outlet, row.article.date].filter(Boolean).join(" · ");
+    if (meta) item.append(el("span", meta, "uploaded-meta"));
+    return item;
+  });
+  if (uploadedRows.length > 8) {
+    items.push(el("li", t("upload.more", { n: formatNum(uploadedRows.length - 8) }), "uploaded-more"));
+  }
+  list.replaceChildren(...items);
 }
 
 function updateForm() {
@@ -1513,7 +1550,7 @@ function quoteCard(article, quote) {
   }
   const chip = partyChip(affiliation);
   if (chip) footer.append(chip);
-  if (affiliation.status_label) footer.append(el("span", localizeStatus(affiliation.status_label), "meta status-note"));
+  if (affiliation.status_label && !isQuietStatus(affiliation.status_label)) footer.append(el("span", localizeStatus(affiliation.status_label), "meta status-note"));
   if (affiliation.evidence_url) footer.append(link(t("link.affiliation"), affiliation.evidence_url));
   for (const [index, url] of (affiliation.references || []).entries()) footer.append(link(t("link.evidence", { n: index + 1 }), url));
   evidence.append(footer);
@@ -1527,8 +1564,9 @@ function sourceEvidence(group, isOpen) {
   const summary = el("summary");
   const caption = el("span", null, "source-heading");
   const label = group.name === "UNKNOWN" ? t("source.undisclosed") : group.name;
-  const statuses = Object.entries(group.updates).map(([name, value]) =>
-    t("source.status", { label: localizeSourceUpdate(name), n: formatNum(value) }));
+  const statuses = Object.entries(group.updates)
+    .filter(([name]) => !isQuietStatus(name))
+    .map(([name, value]) => t("source.status", { label: localizeSourceUpdate(name), n: formatNum(value) }));
   if (group.category) caption.append(el("span", partyLabel(group.category), "party-chip " + group.category));
   caption.append(el("strong", label),
     el("span", [quotationCountLabel(group.quotes), articleCountLabel(group.articles),

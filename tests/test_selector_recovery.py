@@ -18,6 +18,36 @@ def completion(value):
     return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(value)}}]}
 
 
+class PartySentenceContextTests(unittest.TestCase):
+    TEXT = 'Senator Charles Schumer, a Democrat, said the office was "working around the clock" to help.'
+
+    def test_party_named_in_the_quote_sentence_needs_no_wikidata(self):
+        article = prepare_articles([{"text": self.TEXT}])[0]
+        draft = {"article_id": article["article_id"], "review": [],
+                 "entities": [{"id": "E1", "name": "Charles Schumer", "anchor": ["P1", "Charles Schumer"]}],
+                 "quotes": [{"id": "Q1", "type": "direct", "source": "E1",
+                             "mention": ["P1", "Charles Schumer"], "context": ["P1"],
+                             "signals": ["P1", "said"],
+                             "content": "working around the clock"}]}
+        client = ModelClient("test-key", provider="deepseek", model="test-model")
+        client.post = Mock(side_effect=[completion(draft)])
+        result = extracted_article(article, client.extract(article))
+        self.assertTrue(any("a Democrat" in sentence for sentence in result["sources"]["E1"]["context"]))
+        list(annotate_sources(result, Wikidata(Mock(side_effect=AssertionError("no Wikidata")))))
+        affiliation = result["sources"]["E1"]["affiliation"]
+        self.assertEqual((affiliation["status"], affiliation["category"]), ("stated", "democratic"))
+
+    def test_expanded_entity_anchor_falls_back_to_the_name(self):
+        from quotation_toolkit import _v4 as runner
+        from quotation_toolkit.selector_recovery import normalize_entity
+
+        article = prepare_articles([{"text": "Earlier Friday, Gov. Kathy Hochul said the state would help."}])[0]
+        entity = {"id": "E1", "name": "Kathy Hochul", "anchor": "New York Gov. Kathy Hochul", "description_spans": []}
+        fixed = normalize_entity(entity, article, runner)
+        span = runner.locate(fixed["anchor"], article)
+        self.assertEqual(runner.span_text(article, span), "Kathy Hochul")
+
+
 class LocationRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.article = prepare_articles([{"text": FIRST + "\n\n" + SECOND}])[0]

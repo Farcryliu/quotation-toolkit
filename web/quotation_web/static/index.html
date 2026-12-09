@@ -36,18 +36,28 @@
           </div>
           <p class="connection-intro" id="connection-intro" data-i18n="model.intro">Works with OpenAI-compatible chat completion endpoints.</p>
           <div class="field">
-            <label for="base-url" data-i18n="model.apiUrl">API endpoint</label>
+            <div class="field-label">
+              <label for="base-url" data-i18n="model.apiUrl">API endpoint</label>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-label="About the API endpoint">?</button>
+                <span class="tip-bubble" id="address-help" role="tooltip" data-i18n="model.addressHelp">Paste a base URL or a full /chat/completions URL.</span>
+              </span>
+            </div>
             <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
               spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
-            <p class="helper" id="address-help" data-i18n="model.addressHelp">Paste a base URL or a full /chat/completions URL.</p>
           </div>
           <div class="field" id="key-field">
-            <label for="key" data-i18n="model.apiKey">API key</label>
+            <div class="field-label">
+              <label for="key" data-i18n="model.apiKey">API key</label>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-label="How the API key is handled">?</button>
+                <span class="tip-bubble" id="key-note" role="tooltip" data-i18n="model.keyNote">The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.</span>
+              </span>
+            </div>
             <div class="key-row">
               <input type="password" id="key" placeholder="Paste API key" autocomplete="off" spellcheck="false" maxlength="1024" data-i18n-placeholder="model.keyPlaceholder">
               <button type="button" class="key-toggle" id="key-toggle" aria-label="Show API key" aria-controls="key">Show</button>
             </div>
-            <p class="helper privacy" id="key-note" data-i18n="model.keyNote">The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.</p>
           </div>
           <div class="field model-field" id="model-field" hidden>
             <label for="model" data-i18n="model.availableModels">Available models</label>
@@ -96,6 +106,7 @@
             <div class="upload-entry">
               <p data-i18n="articles.uploadNote">Upload your files, then select Extract quotations.</p>
               <p id="uploaded-status" class="upload-status" role="status" hidden></p>
+              <ul class="uploaded-list" id="uploaded-list" hidden></ul>
               <div class="input-actions">
                 <button class="button secondary" id="open-import" type="button" aria-haspopup="dialog" data-i18n="articles.import">Import files</button>
                 <button class="text-button" id="clear-upload" type="button" data-i18n="upload.clear" hidden>Clear files</button>
