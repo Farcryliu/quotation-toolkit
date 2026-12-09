@@ -200,6 +200,15 @@ a { color: var(--brand); text-underline-offset: 3px; }
 .url-import { display: flex; gap: 6px; margin: 0 0 4px; }
 .url-import input { min-width: 0; flex: 1; }
 .url-import select { width: auto; flex: none; }
+.batch-results { list-style: none; margin: 12px 0 0; padding: 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; }
+.batch-results.expanded { max-height: none; }
+.batch-results[hidden] { display: none; }
+.batch-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.batch-item:last-child { border-bottom: 0; }
+.batch-item input[type="checkbox"] { margin: 3px 0 0; flex: none; accent-color: var(--brand); }
+.batch-copy { display: grid; gap: 3px; min-width: 0; }
+.batch-copy a { color: var(--ink); overflow-wrap: anywhere; }
+.batch-copy .meta { font-size: 12px; color: var(--muted); }
 .url-import .button { width: auto; flex: none; white-space: nowrap; }
 .fetch-status.good { color: var(--brand); }
 .fetch-status.bad { color: var(--negative); }

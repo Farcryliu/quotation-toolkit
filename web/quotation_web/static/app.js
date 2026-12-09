@@ -412,6 +412,11 @@ function renderBatchResults() {
   $("batch-run").hidden = !batchItems.length;
   $("batch-run").disabled = busy || fetching || !chosen;
   $("batch-run").textContent = chosen ? `抓取并分析选中 ${chosen} 篇` : "抓取并分析选中文章";
+  const toggle = $("batch-toggle");
+  toggle.hidden = !batchItems.length;
+  const expanded = list.classList.contains("expanded");
+  toggle.textContent = expanded ? "收起列表" : `展开全部 ${batchItems.length} 条`;
+  toggle.setAttribute("aria-expanded", String(expanded));
 }
 
 async function searchBatch() {
@@ -430,6 +435,7 @@ async function searchBatch() {
     const limit = encodeURIComponent($("batch-count").value);
     const data = await fetchJSON(`/api/news-search?keyword=${encodeURIComponent(keyword)}&limit=${limit}`);
     batchItems.splice(0, batchItems.length, ...data.items);
+    $("batch-results").classList.remove("expanded");
     renderBatchResults();
     $("batch-status").textContent = data.items.length
       ? `找到 ${data.items.length} 条相关新闻（${data.source === "bing" ? "Bing" : "Google"}），勾选后抓取正文并分析。`
@@ -1010,6 +1016,10 @@ $("sample").addEventListener("click", fillSample);
 $("batch-search").addEventListener("click", searchBatch);
 $("batch-run").addEventListener("click", runBatch);
 $("batch-results").addEventListener("change", renderBatchResults);
+$("batch-toggle").addEventListener("click", () => {
+  $("batch-results").classList.toggle("expanded");
+  renderBatchResults();
+});
 $("batch-keyword").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.isComposing) {
     event.preventDefault();

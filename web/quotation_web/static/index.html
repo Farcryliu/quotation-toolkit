@@ -67,6 +67,28 @@
             <p class="helper destination" id="destination" hidden></p>
             <p class="helper connection" id="connection" aria-live="polite"></p>
           </section>
+          <section class="input-section batch-search" aria-labelledby="batch-title">
+            <div class="section-heading">
+              <h2 id="batch-title">关键词批量检索</h2>
+              <div class="input-actions">
+                <span class="meta">美国新闻</span>
+                <button class="text-button" id="batch-toggle" type="button" hidden>展开全部</button>
+              </div>
+            </div>
+            <div class="url-import batch-row">
+              <label for="batch-keyword" class="visually-hidden">搜索关键词</label>
+              <input id="batch-keyword" type="text" placeholder="英文关键词，如 tariff、Senate vote" autocomplete="off" spellcheck="false" maxlength="100">
+              <select id="batch-count" aria-label="检索条数">
+                <option value="6">6 条</option>
+                <option value="10" selected>10 条</option>
+                <option value="15">15 条</option>
+              </select>
+              <button class="button secondary" id="batch-search" type="button">检索</button>
+            </div>
+            <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
+            <ul class="batch-results" id="batch-results" hidden></ul>
+            <button class="button primary" id="batch-run" type="button" hidden disabled>抓取并分析选中文章</button>
+          </section>
           <section class="input-section articles-input">
             <div class="section-heading">
               <h2>文章</h2>
@@ -84,25 +106,6 @@
             <p class="helper fetch-status" id="fetch-status" role="status" aria-live="polite"></p>
             <div id="inputs"></div>
             <button class="button secondary add" id="add" type="button">＋ 添加文章</button>
-          </section>
-          <section class="input-section batch-search" aria-labelledby="batch-title">
-            <div class="section-heading">
-              <h2 id="batch-title">关键词批量检索</h2>
-              <span class="meta">美国新闻</span>
-            </div>
-            <div class="url-import batch-row">
-              <label for="batch-keyword" class="visually-hidden">搜索关键词</label>
-              <input id="batch-keyword" type="text" placeholder="英文关键词，如 tariff、Senate vote" autocomplete="off" spellcheck="false" maxlength="100">
-              <select id="batch-count" aria-label="检索条数">
-                <option value="6">6 条</option>
-                <option value="10" selected>10 条</option>
-                <option value="15">15 条</option>
-              </select>
-              <button class="button secondary" id="batch-search" type="button">检索</button>
-            </div>
-            <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
-            <ul class="batch-results" id="batch-results" hidden></ul>
-            <button class="button primary" id="batch-run" type="button" hidden disabled>抓取并分析选中文章</button>
           </section>
           <div class="input-section run-controls">
             <button class="button primary" id="run" type="submit" disabled>提取引述</button>
