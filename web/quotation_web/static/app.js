@@ -7,14 +7,499 @@ const baseInput = $("base-url");
 const modelInput = $("model");
 const manualInput = $("model-id");
 const maxArticles = 40;
-const typeNames = { direct: "直接", indirect: "间接", mixed: "混合" };
-const partyNames = { democratic: "民主党", republican: "共和党", independent: "独立人士", other: "其他党派" };
+
+/* ---------------- i18n ---------------- */
+
+const I18N = {
+  zh: {
+    "app.title": "搜信源 · 美国新闻引述与信源分析",
+    "brand.sub": "美国新闻引述与信源分析",
+    "lang.enLabel": "EN",
+    "lang.zhLabel": "中文",
+    "lang.toEn": "切换到英文",
+    "lang.toZh": "切换到中文",
+    "lang.toEnAria": "切换到英文",
+    "lang.toZhAria": "切换到中文",
+    "hero.title": "谁在新闻中发声？",
+    "hero.sub": "提取美国英文新闻中的引述，汇总信源和可查证的党籍。当前仅支持美国新闻。",
+    "actions.demo": "运行离线样例",
+    "actions.wikiCheck": "重测信源库",
+    "actions.run": "提取引述",
+    "aria.inputPanel": "输入文本与模型连接",
+    "aria.searchKeyword": "搜索关键词",
+    "aria.newsLink": "新闻链接",
+    "model.title": "模型连接",
+    "model.intro": "支持 OpenAI 兼容的聊天补全接口。",
+    "model.apiUrl": "API 地址",
+    "model.addressHelp": "可粘贴 Base URL 或完整的 /chat/completions 地址。",
+    "model.apiKey": "API Key",
+    "model.keyPlaceholder": "粘贴 API Key",
+    "model.keyNote": "密钥只保存在本页内存，刷新即清除；不会写入日志或磁盘，也不会发给所选模型服务以外的任何地方。",
+    "model.availableModels": "可用模型",
+    "model.modelId": "模型 ID",
+    "model.modelIdPlaceholder": "填入服务商提供的模型 ID",
+    "model.advanced": "高级设置",
+    "model.maxTokens": "单次输出上限（tokens）",
+    "model.maxTokensHelp": "不要超过模型上下文与账户限额。界面默认 2048，长文或多篇时再调大。",
+    "model.connect": "连接模型",
+    "model.verify": "验证模型",
+    "model.reconnect": "重新连接",
+    "model.connecting": "正在连接…",
+    "model.chooseModel": "选择一个可用模型",
+    "model.destination": "连接至 {host}",
+    "key.show": "显示",
+    "key.hide": "隐藏",
+    "key.showAria": "显示 API Key",
+    "key.hideAria": "隐藏 API Key",
+    "fetch.fetching": "正在抓取网页…",
+    "fetch.done": "已抓取 {n} 字符",
+    "fetch.truncated": "已截断至 50,000 字符",
+    "badge.none": "未连接",
+    "badge.connected": "已连接",
+    "badge.failed": "连接失败",
+    "badge.invalid": "检查地址",
+    "badge.working": "连接中",
+    "badge.manual": "待验证模型",
+    "badge.select": "待选择模型",
+    "conn.verifyingModel": "正在验证模型…",
+    "conn.readingModels": "正在读取模型列表…",
+    "conn.manualHint": "此接口未返回模型列表。填写服务商提供的模型 ID 后验证。",
+    "conn.selectModel": "请选择用于提取引述的模型。",
+    "conn.serverKeyReady": "服务端密钥已就绪，请连接模型。",
+    "conn.badAddress": "请填写有效的 HTTPS 地址，或使用内网 IP 的 HTTP 地址。",
+    "conn.serverKeyIntro": "本站已配置服务端密钥：密钥不经过浏览器，填好地址即可连接。",
+    "batch.title": "关键词批量检索",
+    "batch.meta": "美国新闻 · Bing + Google",
+    "batch.clear": "清空",
+    "batch.search": "检索",
+    "batch.placeholder": "英文关键词，如 tariff、Senate vote",
+    "batch.count6": "6 条",
+    "batch.count10": "10 条",
+    "batch.count15": "15 条",
+    "batch.selectAria": "选择 {title}",
+    "batch.needsBrowser": "需在浏览器打开",
+    "batch.runChosen": "抓取并分析选中 {n} 篇",
+    "batch.runDefault": "抓取并分析选中文章",
+    "batch.collapse": "收起列表",
+    "batch.expand": "展开全部 {n} 条",
+    "batch.emptyKeyword": "请先输入关键词。",
+    "batch.searching": "正在检索美国新闻…",
+    "batch.found": "找到 {n} 条相关新闻（{engine}，按媒体重要性排序），勾选后抓取正文并分析。",
+    "batch.noResults": "没有找到相关新闻，换个关键词试试。",
+    "batch.fetchStart": "抓取正文 {index}/{total}…",
+    "batch.fetchStatus": "抓取正文 {index}/{total} · {title}",
+    "batch.fetchDone": "已抓取 {n} 篇{failed}，开始分析…",
+    "batch.fetchFailedSuffix": "，{n} 篇失败",
+    "batch.fetchFailed": "所选文章都没能抓取到正文，请换几篇试试。",
+    "articles.title": "文章",
+    "articles.sample": "填入示例",
+    "articles.import": "导入 .txt",
+    "articles.urlPlaceholder": "粘贴新闻链接，自动抓取标题、媒体、日期和正文",
+    "articles.fetch": "抓取",
+    "articles.add": "＋ 添加文章",
+    "field.optional": "可选",
+    "field.title": "标题",
+    "field.outlet": "媒体 / 出处",
+    "field.date": "发布日期",
+    "field.text": "英文正文",
+    "article.number": "文章 {n}",
+    "article.removeAria": "移除文章 {n}",
+    "article.placeholder": "在这里粘贴一篇英文新闻正文，或用上方的链接自动抓取",
+    "action.remove": "移除",
+    "chars.count": "{n} 字符",
+    "source.label": "来源：",
+    "fetchNote.chars": " · 抓取 {n} 字符",
+    "tz.label": "时间显示",
+    "tz.both": "美东 + 北京",
+    "tz.eastern": "美国东部",
+    "tz.beijing": "北京时间",
+    "tz.easternShort": "美东",
+    "tz.beijingShort": "北京",
+    "state.waiting": "等待分析",
+    "pending.title": "正在抓取并分析…",
+    "pending.preparing": "准备中",
+    "pending.note": "正在逐篇抓取正文并调用模型提取引述，这段时间右半边不会有结果，请稍候；上方状态栏也会同步当前步骤。",
+    "pending.loadingDemo": "正在加载离线样例…",
+    "pending.submitting": "正在提交分析…",
+    "pending.progress": "正在分析 {n} 篇文章…",
+    "badge.submitting": "正在提交分析…",
+    "badge.finished": "本批分析完成",
+    "badge.finishedFailed": "处理结束 · {n} 篇失败",
+    "progress.extracting": "正在提取引述",
+    "progress.demoAffiliations": "正在加载示例党籍",
+    "progress.wikidata": "正在查询 Wikidata",
+    "status.withTitle": "{phase} · {title}",
+    "report.title": "引述与信源报告",
+    "report.demoNote": "离线样例使用示意文本和预置的 Wikidata 记录，未调用模型或外部 API。",
+    "report.articles": "已处理文章",
+    "report.quotes": "引述总数",
+    "report.sources": "信源分组",
+    "report.coverage": "党籍匹配覆盖率",
+    "report.disclaimer": "党籍标签仅代表外部 API 返回的公开资料及其自动匹配结果，未经人工核验，请人工验证。",
+    "dist.title": "引述信源的党派分布",
+    "dist.colParty": "党籍",
+    "dist.colQuotes": "引述数",
+    "dist.colTagged": "占已确认党籍",
+    "dist.colAll": "占全部引述",
+    "dist.matched": "已匹配 {tagged} / {total} 条引述",
+    "dist.empty": "运行分析后显示党籍分布。",
+    "report.unconfirmedItem": "{label} {n} 条",
+    "chart.title": "批量对比图",
+    "chart.partyTitle": "① 党派引述数量 / 占比",
+    "chart.outletTitle": "② 按媒体分布",
+    "chart.sourceTitle": "③ 信源人物 Top 8",
+    "chart.helper": "① 仅统计已确认党籍的引述；② 中灰色段与 ③ 的灰色胶囊代表未确认党籍。",
+    "chart.legendAria": "党派图例",
+    "chart.base": "已确认党籍 {tagged} 条 · 共 {total} 条引述",
+    "chart.partyValue": "{n} 条 · {pct}",
+    "chart.outletTotal": "{n} 条",
+    "chart.segTitle": "{party} {n} 条",
+    "chart.sourceValue": "{n} 条",
+    "sources.title": "信源汇总",
+    "sources.sorted": "按引述数排序",
+    "sources.legendSource": "信息源",
+    "sources.legendCue": "引述动词",
+    "sources.legendObject": "宾语",
+    "sources.emptyInitial": "运行分析后显示信源和原文。",
+    "sources.emptyReport": "本批引述尚无可显示的信源。",
+    "party.headingParts": "{people} · {quotes}",
+    "party.peopleOne": "1 人",
+    "party.peopleMany": "{n} 人",
+    "party.quoteOne": "1 条引述",
+    "party.quoteMany": "{n} 条引述",
+    "party.democratic": "民主党",
+    "party.republican": "共和党",
+    "party.independent": "独立人士",
+    "party.other": "其他党派",
+    "party.none": "未确认党籍",
+    "chip.unconfirmed": "未确认",
+    "source.undisclosed": "身份未披露",
+    "source.quotesCount": "{n} 条引述",
+    "source.articlesCount": "{n} 篇文章",
+    "source.status": "{label} {n} 条",
+    "source.cueTitle": "原文依据：{cue}",
+    "source.wikidataLink": "Wikidata 信源条目",
+    "outlet.unknown": "未注明媒体",
+    "quote.direct": "直接",
+    "quote.indirect": "间接",
+    "quote.mixed": "混合",
+    "quote.suffix": "引述",
+    "quote.typeSuffix": "引述",
+    "quote.alignMissing": "{list}未能对齐原文。",
+    "quote.pendingReview": "部分原文位置待核对。",
+    "join.and": "和",
+    "role.source": "信息源",
+    "role.cue": "引述动词",
+    "role.object": "宾语",
+    "link.affiliation": "党籍记录",
+    "link.evidence": "证据 {n}",
+    "download.title": "下载处理结果",
+    "download.default": "分析结束后可下载。",
+    "download.ready": "{n} 条引述可下载。",
+    "download.htmlOnly": "可下载已显示的 HTML。",
+    "download.csv": "CSV 数据表",
+    "download.json": "JSON 数据",
+    "download.html": "HTML 报告",
+    "wiki.checking": "Wikidata 检测中",
+    "wiki.available": "Wikidata 可用 · {ms} ms",
+    "wiki.timeout": "Wikidata 超时",
+    "wiki.down": "Wikidata 不可用",
+    "wiki.checkFailed": "Wikidata 检测失败",
+    "wiki.proxyTitle": "已通过代理连接 Wikidata",
+    "wiki.directTitle": "已直连 Wikidata",
+    "error.server": "服务器请求失败。",
+    "error.analyze": "分析请求失败。",
+    "error.noStream": "浏览器无法读取分析进度。",
+    "error.interrupted": "连接中断，页面保留已经返回的分析结果。",
+    "error.reportStyles": "无法读取报告样式。",
+    "error.tooMany": "每批最多 40 篇文章。",
+    "error.fileTooLarge": "文件过大，每篇最多 50,000 个字符。",
+    "error.cannotRead": "无法读取 {name}",
+    "error.emptyFile": "文件为空或超过 50,000 个字符。",
+    "status.confirmed": "已确认",
+    "status.conflict": "范围冲突",
+    "status.ambiguous": "同名待确认",
+    "status.identity": "身份待确认",
+    "status.stated": "文章已述",
+    "status.absent": "无对应记录",
+    "status.unmatched": "未匹配",
+    "status.unidentified": "未识别",
+    "status.undated": "党籍时间待确认",
+    "status.notApplicable": "机构或其他非个人信源",
+    "status.anonymous": "身份未披露"
+  },
+  en: {
+    "app.title": "搜信源 · US News Quotations & Source Analysis",
+    "brand.sub": "US news quotations & source analysis",
+    "lang.enLabel": "EN",
+    "lang.zhLabel": "中文",
+    "lang.toEn": "Switch to English",
+    "lang.toZh": "切换到中文",
+    "lang.toEnAria": "Switch to English",
+    "lang.toZhAria": "Switch to Chinese",
+    "hero.title": "Who gets to speak in the news?",
+    "hero.sub": "Extract quotations from US English-language news, then map each source and any verifiable party affiliation. US news only for now.",
+    "actions.demo": "Run offline sample",
+    "actions.wikiCheck": "Recheck source directory",
+    "actions.run": "Extract quotations",
+    "aria.inputPanel": "Input text and model connection",
+    "aria.searchKeyword": "Search keyword",
+    "aria.newsLink": "News link",
+    "model.title": "Model connection",
+    "model.intro": "Works with OpenAI-compatible chat completion endpoints.",
+    "model.apiUrl": "API endpoint",
+    "model.addressHelp": "Paste a base URL or a full /chat/completions URL.",
+    "model.apiKey": "API key",
+    "model.keyPlaceholder": "Paste API key",
+    "model.keyNote": "The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.",
+    "model.availableModels": "Available models",
+    "model.modelId": "Model ID",
+    "model.modelIdPlaceholder": "Enter the model ID from your provider",
+    "model.advanced": "Advanced settings",
+    "model.maxTokens": "Max output per request (tokens)",
+    "model.maxTokensHelp": "Stay within the model's context window and your account limit. The interface defaults to 2048; raise it for long articles or many at once.",
+    "model.connect": "Connect model",
+    "model.verify": "Verify model",
+    "model.reconnect": "Reconnect",
+    "model.connecting": "Connecting…",
+    "model.chooseModel": "Choose an available model",
+    "model.destination": "Connecting to {host}",
+    "key.show": "Show",
+    "key.hide": "Hide",
+    "key.showAria": "Show API key",
+    "key.hideAria": "Hide API key",
+    "fetch.fetching": "Fetching the page…",
+    "fetch.done": "{n} characters fetched",
+    "fetch.truncated": "truncated to 50,000 characters",
+    "badge.none": "Not connected",
+    "badge.connected": "Connected",
+    "badge.failed": "Connection failed",
+    "badge.invalid": "Check the address",
+    "badge.working": "Connecting",
+    "badge.manual": "Model to verify",
+    "badge.select": "Select a model",
+    "conn.verifyingModel": "Verifying model…",
+    "conn.readingModels": "Loading the model list…",
+    "conn.manualHint": "This endpoint returned no model list. Enter the model ID from your provider, then verify.",
+    "conn.selectModel": "Select the model to use for extraction.",
+    "conn.serverKeyReady": "Server key is configured. Connect the model.",
+    "conn.badAddress": "Enter a valid HTTPS URL, or an HTTP URL on a private network.",
+    "conn.serverKeyIntro": "This site uses a server-side key: it never reaches the browser—just enter the endpoint and connect.",
+    "batch.title": "Batch keyword search",
+    "batch.meta": "US news · Bing + Google",
+    "batch.clear": "Clear",
+    "batch.search": "Search",
+    "batch.placeholder": "English keywords, e.g. tariff, Senate vote",
+    "batch.count6": "6 results",
+    "batch.count10": "10 results",
+    "batch.count15": "15 results",
+    "batch.selectAria": "Select {title}",
+    "batch.needsBrowser": "Open in browser to read",
+    "batch.runChosen": "Fetch & analyze {n} selected",
+    "batch.runDefault": "Fetch & analyze selected articles",
+    "batch.collapse": "Collapse list",
+    "batch.expand": "Show all {n}",
+    "batch.emptyKeyword": "Enter a keyword first.",
+    "batch.searching": "Searching US news…",
+    "batch.found": "Found {n} related stories ({engine}), ranked by outlet importance. Select the ones to fetch and analyze.",
+    "batch.noResults": "No related stories found—try another keyword.",
+    "batch.fetchStart": "Fetching article {index}/{total}…",
+    "batch.fetchStatus": "Fetching article {index}/{total} · {title}",
+    "batch.fetchDone": "Fetched {n}{failed}; starting analysis…",
+    "batch.fetchFailedSuffix": "; {n} failed",
+    "batch.fetchFailed": "None of the selected articles could be fetched—try a few others.",
+    "articles.title": "Articles",
+    "articles.sample": "Fill with sample",
+    "articles.import": "Import .txt",
+    "articles.urlPlaceholder": "Paste a news link to fetch the title, outlet, date and body automatically",
+    "articles.fetch": "Fetch",
+    "articles.add": "＋ Add article",
+    "field.optional": "Optional",
+    "field.title": "Title",
+    "field.outlet": "Outlet / publication",
+    "field.date": "Publication date",
+    "field.text": "Article text",
+    "article.number": "Article {n}",
+    "article.removeAria": "Remove article {n}",
+    "article.placeholder": "Paste the English article body here, or use the link field above to fetch it automatically",
+    "action.remove": "Remove",
+    "chars.count": "{n} characters",
+    "source.label": "Source: ",
+    "fetchNote.chars": " · {n} characters fetched",
+    "tz.label": "Times shown",
+    "tz.both": "US Eastern + Beijing",
+    "tz.eastern": "US Eastern",
+    "tz.beijing": "Beijing time",
+    "tz.easternShort": "ET",
+    "tz.beijingShort": "Beijing",
+    "state.waiting": "Waiting to start",
+    "pending.title": "Fetching and analyzing…",
+    "pending.preparing": "Preparing",
+    "pending.note": "Articles are being fetched one by one and sent to the model for quotation extraction. Results appear on the right when this finishes; the status line above tracks each step.",
+    "pending.loadingDemo": "Loading the offline sample…",
+    "pending.submitting": "Submitting for analysis…",
+    "pending.progress": "Analyzing {n} articles…",
+    "badge.submitting": "Submitting for analysis…",
+    "badge.finished": "Batch complete",
+    "badge.finishedFailed": "Finished · {n} failed",
+    "progress.extracting": "Extracting quotations",
+    "progress.demoAffiliations": "Loading sample affiliations",
+    "progress.wikidata": "Querying Wikidata",
+    "status.withTitle": "{phase}: {title}",
+    "report.title": "Quotations & Sources Report",
+    "report.demoNote": "The offline sample uses illustrative text and preloaded Wikidata records. No model or external API was called.",
+    "report.articles": "Articles processed",
+    "report.quotes": "Quotations",
+    "report.sources": "Source groups",
+    "report.coverage": "Affiliation coverage",
+    "report.disclaimer": "Affiliation labels reflect public records returned by external APIs and automated matching. They are not human-verified—please confirm before citing.",
+    "dist.title": "Party distribution of quoted sources",
+    "dist.colParty": "Party",
+    "dist.colQuotes": "Quotations",
+    "dist.colTagged": "Share of confirmed",
+    "dist.colAll": "Share of all",
+    "dist.matched": "{tagged} of {total} quotations matched",
+    "dist.empty": "Party distribution appears after analysis.",
+    "report.unconfirmedItem": "{label}: {n}",
+    "chart.title": "Batch comparison charts",
+    "chart.partyTitle": "① Quotations by party",
+    "chart.outletTitle": "② Distribution by outlet",
+    "chart.sourceTitle": "③ Top 8 sources",
+    "chart.helper": "① Counts only quotations with a confirmed affiliation; ② medium-gray segments and ③ gray chips mark unconfirmed affiliations.",
+    "chart.legendAria": "Party legend",
+    "chart.base": "{tagged} with confirmed affiliation · {total} quotations",
+    "chart.partyValue": "{n} · {pct}",
+    "chart.outletTotal": "{n}",
+    "chart.segTitle": "{party}: {n}",
+    "chart.sourceValue": "{n}",
+    "sources.title": "Source summary",
+    "sources.sorted": "Sorted by quotation count",
+    "sources.legendSource": "Source",
+    "sources.legendCue": "Reporting verb",
+    "sources.legendObject": "Object",
+    "sources.emptyInitial": "Sources and source text appear after analysis.",
+    "sources.emptyReport": "No sources to display for this batch.",
+    "party.headingParts": "{people} · {quotes}",
+    "party.peopleOne": "1 source",
+    "party.peopleMany": "{n} sources",
+    "party.quoteOne": "1 quotation",
+    "party.quoteMany": "{n} quotations",
+    "party.democratic": "Democratic",
+    "party.republican": "Republican",
+    "party.independent": "Independent",
+    "party.other": "Other",
+    "party.none": "Unconfirmed affiliation",
+    "chip.unconfirmed": "Unconfirmed",
+    "source.undisclosed": "Identity undisclosed",
+    "source.quotesCount": "{n} quotations",
+    "source.articlesCount": "{n} articles",
+    "source.status": "{label}: {n}",
+    "source.cueTitle": "Evidence: {cue}",
+    "source.wikidataLink": "Wikidata entity",
+    "outlet.unknown": "Unspecified outlet",
+    "quote.direct": "Direct",
+    "quote.indirect": "Indirect",
+    "quote.mixed": "Mixed",
+    "quote.suffix": " quotation",
+    "quote.typeSuffix": " quotation",
+    "quote.alignMissing": "{list} could not be aligned with the source text.",
+    "quote.pendingReview": "Some passages still need verification.",
+    "join.and": " and ",
+    "role.source": "Source",
+    "role.cue": "Reporting verb",
+    "role.object": "Object",
+    "link.affiliation": "Affiliation record",
+    "link.evidence": "Evidence {n}",
+    "download.title": "Download results",
+    "download.default": "Downloads unlock after analysis.",
+    "download.ready": "{n} quotations ready to download.",
+    "download.htmlOnly": "The displayed HTML is ready to download.",
+    "download.csv": "CSV table",
+    "download.json": "JSON data",
+    "download.html": "HTML report",
+    "wiki.checking": "Checking Wikidata",
+    "wiki.available": "Wikidata available · {ms} ms",
+    "wiki.timeout": "Wikidata timed out",
+    "wiki.down": "Wikidata unavailable",
+    "wiki.checkFailed": "Wikidata check failed",
+    "wiki.proxyTitle": "Connected to Wikidata via proxy",
+    "wiki.directTitle": "Connected to Wikidata directly",
+    "error.server": "Server request failed.",
+    "error.analyze": "Analysis request failed.",
+    "error.noStream": "This browser cannot read the analysis stream.",
+    "error.interrupted": "Connection interrupted. Results already received remain on the page.",
+    "error.reportStyles": "Could not load the report stylesheet.",
+    "error.tooMany": "You can add up to 40 articles per batch.",
+    "error.fileTooLarge": "File too large—50,000 characters per article max.",
+    "error.cannotRead": "Could not read {name}",
+    "error.emptyFile": "The file is empty or exceeds 50,000 characters.",
+    "status.confirmed": "Confirmed",
+    "status.conflict": "Conflicting records",
+    "status.ambiguous": "Ambiguous match",
+    "status.identity": "Identity unconfirmed",
+    "status.stated": "Stated in article",
+    "status.absent": "No record",
+    "status.unmatched": "Unmatched",
+    "status.unidentified": "Unidentified",
+    "status.undated": "Affiliation date unconfirmed",
+    "status.notApplicable": "Institution or non-personal source",
+    "status.anonymous": "Identity undisclosed"
+  }
+};
+
+function readStoredLang() {
+  try {
+    return localStorage.getItem("quotation.lang") === "en" ? "en" : "zh";
+  } catch {
+    return "zh";
+  }
+}
+
+let lang = readStoredLang();
+
+function t(key, params) {
+  const table = I18N[lang] || I18N.zh;
+  let text = Object.hasOwn(table, key) ? table[key] : (Object.hasOwn(I18N.zh, key) ? I18N.zh[key] : key);
+  if (params) {
+    for (const [name, value] of Object.entries(params)) {
+      text = text.replaceAll("{" + name + "}", String(value));
+    }
+  }
+  return text;
+}
+
+function formatNum(value) {
+  return Number(value).toLocaleString(lang === "en" ? "en-US" : "zh-CN");
+}
+
+const partyKeys = { democratic: "party.democratic", republican: "party.republican",
+  independent: "party.independent", other: "party.other", "": "party.none" };
+const sectionKeys = { democratic: "party.democratic", republican: "party.republican",
+  independent: "party.independent", other: "party.other", "": "party.none" };
+const roleKeys = { source: "role.source", cue: "role.cue", object: "role.object" };
+const quoteTypeKeys = { direct: "quote.direct", indirect: "quote.indirect", mixed: "quote.mixed" };
+const statusKeys = {
+  "已确认": "status.confirmed", "API 资料匹配": "status.confirmed", "原文标注": "status.stated",
+  "党籍记录冲突": "status.conflict", "范围冲突": "status.conflict",
+  "同名待确认": "status.ambiguous", "身份待确认": "status.unmatched",
+  "无公开党籍记录": "status.absent", "无对应记录": "status.absent",
+  "党籍时间待确认": "status.undated", "机构或其他非个人信源": "status.notApplicable",
+  "身份未披露": "status.anonymous", "文章已述": "status.stated",
+  "未匹配": "status.unmatched", "未识别": "status.unidentified", "未确认": "chip.unconfirmed",
+  "未确认党籍": "party.none"
+};
+
+function localizeStatus(label) {
+  return Object.hasOwn(statusKeys, label) ? t(statusKeys[label]) : label;
+}
+
+function partyLabel(key, fallback) {
+  return Object.hasOwn(partyKeys, key) ? t(partyKeys[key]) : (fallback || "");
+}
+
 const partyOrder = ["democratic", "republican", "independent", "other", ""];
-const sectionLabels = { democratic: "民主党", republican: "共和党", independent: "独立人士", other: "其他党派", "": "未确认党籍" };
 const sectionClasses = { democratic: "party-democratic", republican: "party-republican", independent: "party-independent",
   other: "party-other", "": "party-none" };
-const chartLabels = { democratic: "民主党", republican: "共和党", independent: "独立人士", other: "其他党派", "": "未确认党籍" };
-const roleNames = { source: "信息源", cue: "引述动词", object: "宾语" };
 const articles = new Map();
 const downloadButtons = [...document.querySelectorAll("[data-format]")];
 let availableModels = [];
@@ -27,14 +512,22 @@ let totalArticles = 0;
 let batchMode = "";
 let batchReport = null;
 let lastSummary = null;
+let lastChartSummary = null;
+let lastReportMeta = null;
+let disclaimerRaw = "";
+let downloadsEnabled = false;
 const timeZones = { eastern: "America/New_York", beijing: "Asia/Shanghai" };
 
+function locale() {
+  return lang === "en" ? "en-US" : "zh-CN";
+}
+
 function zoneLabel(mode) {
-  return mode === "eastern" ? "美东" : "北京";
+  return mode === "eastern" ? t("tz.easternShort") : t("tz.beijingShort");
 }
 
 function zoneTime(publishedAt, mode) {
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(locale(), {
     timeZone: timeZones[mode], hour12: false, month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit",
   }).format(new Date(publishedAt));
@@ -48,7 +541,7 @@ function formatWhen(date, publishedAt) {
     if (Number.isNaN(new Date(publishedAt).getTime())) return fallback;
     const eastern = zoneTime(publishedAt, "eastern");
     const beijing = zoneTime(publishedAt, "beijing");
-    if (mode === "both") return `${eastern} 美东 / ${beijing} 北京`;
+    if (mode === "both") return `${eastern} ${zoneLabel("eastern")} / ${beijing} ${zoneLabel("beijing")}`;
     return `${mode === "eastern" ? eastern : beijing} ${zoneLabel(mode)}`;
   } catch {
     return fallback;
@@ -81,10 +574,6 @@ function percent(value) {
   return value === null || value === undefined ? "—" : value.toFixed(1) + "%";
 }
 
-function pluralCount(n, unit) {
-  return n + " " + unit;
-}
-
 function tableText(body, message) {
   const cell = el("td", message, "empty");
   cell.colSpan = 4;
@@ -108,12 +597,55 @@ function input(type, name, value, placeholder) {
   return node;
 }
 
+const fieldKeys = ["field.title", "field.outlet", "field.date", "field.text"];
+
+function translateCard(card, index) {
+  const name = card.querySelector(".article-name strong");
+  if (name) name.textContent = t("article.number", { n: index + 1 });
+  const remove = card.querySelector(".remove");
+  if (remove) {
+    remove.textContent = t("action.remove");
+    remove.setAttribute("aria-label", t("article.removeAria", { n: index + 1 }));
+  }
+  card.querySelectorAll("label.field").forEach((label, position) => {
+    const first = label.childNodes && label.childNodes[0];
+    if (fieldKeys[position] && first && "nodeValue" in first) first.nodeValue = t(fieldKeys[position]);
+  });
+  const title = card.querySelector("[name=title]");
+  const outlet = card.querySelector("[name=outlet]");
+  const area = card.querySelector("textarea");
+  if (title) title.placeholder = t("field.optional");
+  if (outlet) outlet.placeholder = t("field.optional");
+  if (area) area.placeholder = t("article.placeholder");
+  const counter = card.querySelector(".char-count");
+  if (counter && area) counter.textContent = t("chars.count", { n: formatNum(area.value.length) });
+  translateNote(card);
+}
+
+function translateNote(card) {
+  const note = card.querySelector(".fetch-note");
+  if (!note) return;
+  if (!card.dataset.url) {
+    note.hidden = true;
+    return;
+  }
+  note.hidden = false;
+  const text = card.dataset.noteTitle || card.dataset.url;
+  const parts = [t("source.label"), link(text, card.dataset.url)];
+  if (Number(card.dataset.chars || 0)) parts.push(t("fetchNote.chars", { n: formatNum(card.dataset.chars) }));
+  note.replaceChildren(...parts);
+}
+
+function retranslateCards() {
+  [...$("inputs").children].forEach((card, index) => translateCard(card, index));
+}
+
 function addArticle(article = {}) {
   if ($("inputs").children.length >= maxArticles) return;
   const card = el("article", null, "article-card");
   const heading = el("div", null, "article-name");
   const number = el("strong");
-  const remove = el("button", "移除", "remove");
+  const remove = el("button", t("action.remove"), "remove");
   remove.type = "button";
   remove.addEventListener("click", () => {
     card.remove();
@@ -121,33 +653,36 @@ function addArticle(article = {}) {
     updateForm();
   });
   heading.append(number, remove);
-  const title = input("text", "title", article.title, "可选");
+  const title = input("text", "title", article.title, t("field.optional"));
   title.maxLength = 200;
-  const outlet = input("text", "outlet", article.outlet, "可选");
+  const outlet = input("text", "outlet", article.outlet, t("field.optional"));
   outlet.maxLength = 160;
   const date = input("date", "date", article.date);
   const fields = el("div", null, "two-fields");
-  fields.append(field("标题", title), field("媒体 / 出处", outlet));
+  fields.append(field(t("field.title"), title), field(t("field.outlet"), outlet));
   const note = el("p", null, "helper fetch-note");
-  note.hidden = !article.url;
+  note.hidden = true;
   const text = el("textarea");
   text.name = "text";
   text.value = article.text || "";
   text.maxLength = 50000;
-  text.placeholder = "在这里粘贴一篇英文新闻正文，或用上方的链接自动抓取";
-  const counter = el("p", "0 字符", "helper char-count");
+  text.placeholder = t("article.placeholder");
+  const counter = el("p", t("chars.count", { n: formatNum(text.value.length) }), "helper char-count");
   const countChars = () => {
-    counter.textContent = text.value.length.toLocaleString("zh-CN") + " 字符";
+    counter.textContent = t("chars.count", { n: formatNum(text.value.length) });
   };
-  countChars();
   text.addEventListener("input", countChars);
   card.dataset.publishedAt = article.published_at || "";
   card.dataset.url = article.url || "";
+  card.dataset.chars = article.chars ? String(article.chars) : "";
+  card.dataset.noteTitle = article.title || article.url || "";
   if (article.url) {
-    note.append("来源：", link(article.title || article.url, article.url));
-    if (article.chars) note.append(" · 抓取 " + article.chars.toLocaleString("zh-CN") + " 字符");
+    note.hidden = false;
+    const parts = [t("source.label"), link(article.title || article.url, article.url)];
+    if (article.chars) parts.push(t("fetchNote.chars", { n: formatNum(article.chars) }));
+    note.replaceChildren(...parts);
   }
-  card.append(heading, note, fields, field("发布日期", date), field("英文正文", text), counter);
+  card.append(heading, note, fields, field(t("field.date"), date), field(t("field.text"), text), counter);
   $("inputs").append(card);
   updateForm();
 }
@@ -155,10 +690,10 @@ function addArticle(article = {}) {
 function updateForm() {
   const cards = [...$("inputs").children];
   cards.forEach((card, index) => {
-    card.querySelector(".article-name strong").textContent = "文章 " + (index + 1);
+    card.querySelector(".article-name strong").textContent = t("article.number", { n: index + 1 });
     const remove = card.querySelector(".remove");
     remove.hidden = cards.length <= 1;
-    remove.setAttribute("aria-label", "移除文章 " + (index + 1));
+    remove.setAttribute("aria-label", t("article.removeAria", { n: index + 1 }));
   });
   const hasText = cards.some((card) => card.querySelector("textarea").value.trim());
   const keyReady = serverKey || Boolean(keyInput.value.trim());
@@ -177,9 +712,9 @@ function updateForm() {
   $("key-toggle").disabled = connectionLocked || serverKey || !keyInput.value;
   const endpoint = parsedAddress(baseInput.value);
   $("destination").hidden = !endpoint || !keyReady;
-  $("destination").textContent = endpoint ? "连接至 " + endpoint.host : "";
+  $("destination").textContent = endpoint ? t("model.destination", { host: endpoint.host }) : "";
   const manual = !$("manual-field").hidden;
-  $("verify").textContent = checking ? "正在连接…" : manual ? "验证模型" : verified ? "重新连接" : "连接模型";
+  $("verify").textContent = checking ? t("model.connecting") : manual ? t("model.verify") : verified ? t("model.reconnect") : t("model.connect");
   $("verify").disabled = connectionLocked || !endpoint || !keyReady || (manual && !manualInput.value.trim());
   $("demo").disabled = busy || checking;
   $("sample").disabled = busy;
@@ -187,13 +722,94 @@ function updateForm() {
   $("file-label").setAttribute("aria-disabled", String(busy));
 }
 
-function connection(message = "", state = "") {
-  $("connection").textContent = message;
-  $("connection").className = "helper connection" + (state ? " " + state : "");
+let connectionView = { key: "", params: null, state: "", raw: "" };
+let badgeView = { state: "", key: "state.waiting", params: null, raw: "" };
+let pendingView = { key: "pending.preparing", params: null };
+let batchStatusView = { key: "", params: null, cls: "", raw: "" };
+let fetchStatusView = { key: "", params: null, cls: "", raw: "" };
+let formErrorView = { key: "", params: null, raw: "" };
+let wikiView = { state: "working", key: "wiki.checking", params: null, raw: "" };
+
+function renderConnection() {
+  const view = connectionView;
+  $("connection").textContent = view.raw || (view.key ? t(view.key, view.params) : "");
+  $("connection").className = "helper connection" + (view.state ? " " + view.state : "");
   const badge = $("connection-status");
-  badge.dataset.state = state;
-  badge.textContent = { good: "已连接", bad: "连接失败", invalid: "检查地址", working: "连接中",
-    manual: "待验证模型", select: "待选择模型" }[state] || "未连接";
+  badge.dataset.state = view.state;
+  const key = { good: "badge.connected", bad: "badge.failed", invalid: "badge.invalid", working: "badge.working",
+    manual: "badge.manual", select: "badge.select" }[view.state];
+  badge.textContent = key ? t(key) : t("badge.none");
+}
+
+function connection(key = "", params = null, state = "", raw = "") {
+  connectionView = { key: key || "", params, state, raw: raw || "" };
+  renderConnection();
+}
+
+function renderBadge() {
+  $("progress").textContent = badgeView.raw || (badgeView.key ? t(badgeView.key, badgeView.params) : "");
+  $("state-dot").className = "state-dot" + (badgeView.state ? " " + badgeView.state : "");
+}
+
+function setBadge(state, key = "", params = null, raw = "") {
+  badgeView = { state, key: key || "", params, raw: raw || "" };
+  renderBadge();
+}
+
+function renderPendingStep() {
+  const node = $("pending-step");
+  if (node) node.textContent = t(pendingView.key, pendingView.params);
+}
+
+function renderBatchStatus() {
+  const node = $("batch-status");
+  node.textContent = batchStatusView.raw || (batchStatusView.key ? t(batchStatusView.key, batchStatusView.params) : "");
+  node.className = "helper fetch-status" + (batchStatusView.cls ? " " + batchStatusView.cls : "");
+}
+
+function setBatchStatus(key = "", params = null, cls = "", raw = "") {
+  batchStatusView = { key: key || "", params, cls: cls || "", raw: raw || "" };
+  renderBatchStatus();
+}
+
+function renderFetchStatus() {
+  const node = $("fetch-status");
+  node.textContent = fetchStatusView.raw || (fetchStatusView.key ? t(fetchStatusView.key, fetchStatusView.params) : "");
+  node.className = "helper fetch-status" + (fetchStatusView.cls ? " " + fetchStatusView.cls : "");
+}
+
+function setFetchStatus(key = "", params = null, cls = "", raw = "") {
+  fetchStatusView = { key: key || "", params, cls: cls || "", raw: raw || "" };
+  renderFetchStatus();
+}
+
+function renderFormError() {
+  $("form-error").textContent = formErrorView.raw || (formErrorView.key ? t(formErrorView.key, formErrorView.params) : "");
+}
+
+function setFormError(key = "", params = null, raw = "") {
+  formErrorView = { key: key || "", params, raw: raw || "" };
+  renderFormError();
+}
+
+function renderWiki() {
+  const badge = $("wiki-health");
+  badge.dataset.state = wikiView.state;
+  badge.textContent = wikiView.key ? t(wikiView.key, wikiView.params) : "";
+  badge.title = wikiView.raw || "";
+}
+
+function renderReportMeta() {
+  $("report-meta").textContent = lastReportMeta
+    ? lastReportMeta.model + " · " + lastReportMeta.generatedAt.toLocaleString(locale())
+    : "";
+}
+
+function renderDisclaimer() {
+  const node = $("disclaimer");
+  node.textContent = disclaimerRaw
+    ? (lang === "en" && disclaimerRaw === I18N.zh["report.disclaimer"] ? t("report.disclaimer") : disclaimerRaw)
+    : t("report.disclaimer");
 }
 
 function localHttpHost(hostname) {
@@ -244,7 +860,7 @@ async function fetchJSON(url, payload) {
   } : undefined;
   const response = await fetch(url, options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "服务器请求失败。");
+  if (!response.ok) throw new Error(data.error || t("error.server"));
   return data;
 }
 
@@ -256,21 +872,21 @@ async function verify() {
   verified = false;
   updateForm();
   showKey(false);
-  connection(useManual ? "正在验证模型…" : "正在读取模型列表…", "working");
+  connection(useManual ? "conn.verifyingModel" : "conn.readingModels", null, "working");
   try {
     const result = await fetchJSON("/api/check", payload);
     if (result.manual) {
       $("model-field").hidden = true;
       $("manual-field").hidden = false;
       manualInput.value = result.suggestion || "";
-      connection("此接口未返回模型列表。填写服务商提供的模型 ID 后验证。", "manual");
+      connection("conn.manualHint", null, "manual");
       return;
     }
     availableModels = result.models;
     if (!useManual) {
       modelInput.replaceChildren();
       if (!result.selected) {
-        const placeholder = new Option("选择一个可用模型", "");
+        const placeholder = new Option(t("model.chooseModel"), "");
         placeholder.disabled = true;
         modelInput.append(placeholder);
       }
@@ -279,9 +895,9 @@ async function verify() {
       $("model-field").hidden = false;
     }
     verified = result.verified;
-    connection(result.selected ? "" : "请选择用于提取引述的模型。", result.selected ? "good" : "select");
+    connection(result.selected ? "" : "conn.selectModel", null, result.selected ? "good" : "select");
   } catch (error) {
-    connection(error.message, "bad");
+    connection("", null, "bad", error.message);
   } finally {
     checking = false;
     updateForm();
@@ -291,25 +907,25 @@ async function verify() {
 async function importFiles(event) {
   const files = [...event.target.files];
   event.target.value = "";
-  $("form-error").textContent = "";
+  setFormError();
   for (const file of files) {
     if ($("inputs").children.length >= maxArticles) {
-      $("form-error").textContent = "每批最多 40 篇文章。";
+      setFormError("error.tooMany");
       break;
     }
     if (file.size > 200000) {
-      $("form-error").textContent = "文件过大，每篇最多 50,000 个字符。";
+      setFormError("error.fileTooLarge");
       continue;
     }
     let text;
     try {
       text = await file.text();
     } catch {
-      $("form-error").textContent = "无法读取 " + file.name;
+      setFormError("error.cannotRead", { name: file.name });
       continue;
     }
     if (!text.trim() || text.length > 50000) {
-      $("form-error").textContent = "文件为空或超过 50,000 个字符。";
+      setFormError("error.emptyFile");
       continue;
     }
     if (busy) break;
@@ -332,23 +948,22 @@ async function fillSample() {
         !first.querySelector("[name=outlet]").value) first.remove();
     for (const article of result.articles.slice(0, maxArticles - $("inputs").children.length)) addArticle(article);
   } catch (error) {
-    $("form-error").textContent = error.message;
+    setFormError("", null, error.message);
   }
 }
 
 function setFetchNote(card, data) {
-  const note = card.querySelector(".fetch-note");
-  note.hidden = false;
-  note.replaceChildren("来源：", link(data.title || data.site || data.url, data.url),
-    " · 抓取 " + Number(data.chars || 0).toLocaleString("zh-CN") + " 字符");
+  card.dataset.url = data.url || card.dataset.url || "";
+  card.dataset.chars = data.chars ? String(data.chars) : card.dataset.chars;
+  card.dataset.noteTitle = data.title || data.site || data.url || "";
+  translateNote(card);
 }
 
 async function importUrl() {
   const raw = $("article-url").value.trim();
   if (!raw || fetching || busy) return;
   fetching = true;
-  $("fetch-status").textContent = "正在抓取网页…";
-  $("fetch-status").className = "helper fetch-status";
+  setFetchStatus("fetch.fetching");
   updateForm();
   try {
     const data = await fetchJSON("/api/fetch", { url: raw });
@@ -373,14 +988,13 @@ async function importUrl() {
     card.dataset.url = data.url || raw;
     setFetchNote(card, data);
     $("article-url").value = "";
-    $("fetch-status").textContent = `已抓取 ${Number(data.chars || 0).toLocaleString("zh-CN")} 字符` +
-      (data.outlet ? ` · ${data.outlet}` : "") +
-      (data.published ? ` · ${formatWhen(data.published, data.published_at)}` : "") +
-      (cut ? " · 已截断至 50,000 字符" : "");
-    $("fetch-status").className = "helper fetch-status good";
+    let detail = t("fetch.done", { n: formatNum(data.chars || 0) });
+    if (data.outlet) detail += " · " + data.outlet;
+    if (data.published) detail += " · " + formatWhen(data.published, data.published_at);
+    if (cut) detail += " · " + t("fetch.truncated");
+    setFetchStatus("", null, "good", detail);
   } catch (error) {
-    $("fetch-status").textContent = error.message;
-    $("fetch-status").className = "helper fetch-status bad";
+    setFetchStatus("", null, "bad", error.message);
   } finally {
     fetching = false;
     updateForm();
@@ -400,50 +1014,50 @@ function renderBatchResults() {
     check.checked = item.analyzable !== false;
     check.disabled = item.analyzable === false;
     check.dataset.index = String(index);
-    check.setAttribute("aria-label", "选择 " + (item.title || item.url));
+    check.setAttribute("aria-label", t("batch.selectAria", { title: item.title || item.url }));
     const body = el("div", null, "batch-copy");
     body.append(link(item.title || item.url, item.url),
-      el("span", [item.outlet, formatWhen(item.date, item.published_at), item.analyzable === false ? "需在浏览器打开" : ""]
-        .filter(Boolean).join(" · "), "meta"));
+      el("span", [item.outlet, formatWhen(item.date, item.published_at),
+        item.analyzable === false ? t("batch.needsBrowser") : ""].filter(Boolean).join(" · "), "meta"));
     row.append(check, body);
     return row;
   }));
   const chosen = [...list.querySelectorAll("input:checked")].length;
   $("batch-run").hidden = !batchItems.length;
   $("batch-run").disabled = busy || fetching || !chosen;
-  $("batch-run").textContent = chosen ? `抓取并分析选中 ${chosen} 篇` : "抓取并分析选中文章";
+  $("batch-run").textContent = chosen ? t("batch.runChosen", { n: chosen }) : t("batch.runDefault");
   const toggle = $("batch-toggle");
   toggle.hidden = !batchItems.length;
   const expanded = list.classList.contains("expanded");
-  toggle.textContent = expanded ? "收起列表" : `展开全部 ${batchItems.length} 条`;
+  toggle.textContent = expanded ? t("batch.collapse") : t("batch.expand", { n: batchItems.length });
   toggle.setAttribute("aria-expanded", String(expanded));
+  $("batch-clear").hidden = !batchItems.length;
 }
 
 async function searchBatch() {
   const keyword = $("batch-keyword").value.trim();
   if (!keyword) {
-    $("batch-status").textContent = "请先输入关键词。";
-    $("batch-status").className = "helper fetch-status";
+    setBatchStatus("batch.emptyKeyword");
     return;
   }
   if (batchSearching || busy) return;
   batchSearching = true;
   updateForm();
-  $("batch-status").className = "helper fetch-status";
-  $("batch-status").textContent = "正在检索美国新闻…";
+  setBatchStatus("batch.searching");
   try {
     const limit = encodeURIComponent($("batch-count").value);
     const data = await fetchJSON(`/api/news-search?keyword=${encodeURIComponent(keyword)}&limit=${limit}`);
     batchItems.splice(0, batchItems.length, ...data.items);
     $("batch-results").classList.remove("expanded");
     renderBatchResults();
-    $("batch-status").textContent = data.items.length
-      ? `找到 ${data.items.length} 条相关新闻（${data.source === "bing" ? "Bing" : "Google"}），勾选后抓取正文并分析。`
-      : "没有找到相关新闻，换个关键词试试。";
-    $("batch-status").className = "helper fetch-status" + (data.items.length ? " good" : "");
+    if (data.items.length) {
+      const engine = data.source === "bing" ? "Bing" : data.source === "google" ? "Google" : "Bing + Google";
+      setBatchStatus("batch.found", { n: data.items.length, engine }, "good");
+    } else {
+      setBatchStatus("batch.noResults");
+    }
   } catch (error) {
-    $("batch-status").textContent = error.message;
-    $("batch-status").className = "helper fetch-status bad";
+    setBatchStatus("", null, "bad", error.message);
   } finally {
     batchSearching = false;
     renderBatchResults();
@@ -457,13 +1071,13 @@ async function runBatch() {
   if (!picked.length || busy || fetching || !verified) return;
   fetching = true;
   updateForm();
-  startPending(`抓取正文 1/${picked.length}…`);
+  startPending("batch.fetchStart", { index: 1, total: picked.length });
   let ok = 0;
   let failed = 0;
   for (const [index, item] of picked.entries()) {
-    $("batch-status").textContent = `抓取正文 ${index + 1}/${picked.length} · ${item.outlet || item.title}`;
-    $("batch-status").className = "helper fetch-status";
-    updatePending($("batch-status").textContent, (index + 1) / picked.length * 0.3);
+    const step = { index: index + 1, total: picked.length, title: item.outlet || item.title };
+    setBatchStatus("batch.fetchStatus", step);
+    updatePending("batch.fetchStatus", step, (index + 1) / picked.length * 0.3);
     try {
       const data = await fetchJSON("/api/fetch", { url: item.url });
       let text = data.text || "";
@@ -478,17 +1092,13 @@ async function runBatch() {
   }
   fetching = false;
   updateForm();
-  $("batch-status").textContent = ok
-    ? `已抓取 ${ok} 篇${failed ? `，${failed} 篇失败` : ""}，开始分析…`
-    : "所选文章都没能抓取到正文，请换几篇试试。";
-  $("batch-status").className = "helper fetch-status " + (ok ? "good" : "bad");
+  if (ok) {
+    setBatchStatus("batch.fetchDone", { n: ok, failed: failed ? t("batch.fetchFailedSuffix", { n: failed }) : "" }, "good");
+  } else {
+    setBatchStatus("batch.fetchFailed", null, "bad");
+  }
   if (ok) run(false);
   else stopPending();
-}
-
-function setBadge(state, message) {
-  $("progress").textContent = message;
-  $("state-dot").className = "state-dot" + (state ? " " + state : "");
 }
 
 let pendingTimer = 0;
@@ -500,12 +1110,13 @@ function formatDuration(totalSeconds) {
   return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
 }
 
-function startPending(step) {
+function startPending(key, params) {
   const panel = $("pending-panel");
   if (!panel) return;
   panel.hidden = false;
   pendingStart = performance.now();
-  $("pending-step").textContent = step || "准备中…";
+  pendingView = { key: key || "pending.preparing", params: params || null };
+  renderPendingStep();
   $("pending-timer").textContent = "00:00";
   $("pending-fill").style.width = "4%";
   clearInterval(pendingTimer);
@@ -514,9 +1125,12 @@ function startPending(step) {
   }, 500);
 }
 
-function updatePending(step, ratio) {
+function updatePending(key, params, ratio) {
   if (!pendingStart) return;
-  if (step) $("pending-step").textContent = step;
+  if (key) {
+    pendingView = { key, params: params || null };
+    renderPendingStep();
+  }
   if (typeof ratio === "number") {
     $("pending-fill").style.width = Math.max(4, Math.min(100, Math.round(ratio * 100))) + "%";
   }
@@ -551,9 +1165,9 @@ function statCell(value, party) {
 function markedSentence(sentence) {
   const block = el("blockquote", null, "sentence");
   for (const segment of sentence.segments) {
-    if (Object.hasOwn(roleNames, segment.role)) {
+    if (Object.hasOwn(roleKeys, segment.role)) {
       const mark = el("mark", segment.text, "mark-" + segment.role);
-      mark.title = roleNames[segment.role];
+      mark.title = t(roleKeys[segment.role]);
       block.append(mark);
     } else {
       block.append(document.createTextNode(segment.text));
@@ -565,8 +1179,8 @@ function markedSentence(sentence) {
 function partyChip(affiliation) {
   const category = affiliation?.category || "";
   if (!category) return null;
-  const chip = el("span", partyNames[category] || affiliation.party || category, "party-chip " + category);
-  if (affiliation.cue) chip.title = "原文依据：" + affiliation.cue;
+  const chip = el("span", partyLabel(category, affiliation.party), "party-chip " + category);
+  if (affiliation.cue) chip.title = t("source.cueTitle", { cue: affiliation.cue });
   return chip;
 }
 
@@ -575,23 +1189,28 @@ function quoteCard(article, quote) {
   const affiliation = source.affiliation;
   const evidence = el("article", null, "evidence-item party-" + (affiliation.category || "none"));
   const heading = el("header", null, "evidence-header");
-  heading.append(el("strong", article.outlet || "未注明媒体", "evidence-outlet"),
+  heading.append(el("strong", article.outlet || t("outlet.unknown"), "evidence-outlet"),
     el("span", [article.title, formatWhen(article.date, article.published_at)].filter(Boolean).join(" · "), "meta"));
   evidence.append(heading);
   for (const sentence of quote.sentences) evidence.append(markedSentence(sentence));
   if (quote.needs_alignment || !quote.sentences.length) {
     const missing = [];
-    if (!quote.signals.length && quote.signal_basis !== "omitted") missing.push("引述动词");
-    if (!quote.content.length) missing.push("宾语");
-    evidence.append(el("p", missing.length ? `${missing.join("和")}未能对齐原文。` : "部分原文位置待核对。", "inline-error"));
+    if (!quote.signals.length && quote.signal_basis !== "omitted") missing.push(t("role.cue"));
+    if (!quote.content.length) missing.push(t("role.object"));
+    const message = missing.length
+      ? t("quote.alignMissing", { list: missing.join(t("join.and")) })
+      : t("quote.pendingReview");
+    evidence.append(el("p", message, "inline-error"));
   }
   const footer = el("div", null, "evidence-footer");
-  if (typeNames[quote.type]) footer.append(el("span", typeNames[quote.type] + "引述", "meta"));
+  if (Object.hasOwn(quoteTypeKeys, quote.type)) {
+    footer.append(el("span", t(quoteTypeKeys[quote.type]) + t("quote.suffix"), "meta"));
+  }
   const chip = partyChip(affiliation);
   if (chip) footer.append(chip);
-  if (affiliation.status_label) footer.append(el("span", affiliation.status_label, "meta status-note"));
-  if (affiliation.evidence_url) footer.append(link("党籍记录", affiliation.evidence_url));
-  for (const [index, url] of (affiliation.references || []).entries()) footer.append(link("证据 " + (index + 1), url));
+  if (affiliation.status_label) footer.append(el("span", localizeStatus(affiliation.status_label), "meta status-note"));
+  if (affiliation.evidence_url) footer.append(link(t("link.affiliation"), affiliation.evidence_url));
+  for (const [index, url] of (affiliation.references || []).entries()) footer.append(link(t("link.evidence", { n: index + 1 }), url));
   evidence.append(footer);
   return evidence;
 }
@@ -602,16 +1221,18 @@ function sourceEvidence(group, isOpen) {
   details.open = isOpen;
   const summary = el("summary");
   const caption = el("span", null, "source-heading");
-  const label = group.name === "UNKNOWN" ? "身份未披露" : group.name;
-  const statuses = Object.entries(group.updates).map(([name, value]) => name + " " + value + " 条");
-  if (group.category) caption.append(el("span", partyNames[group.category] || "", "party-chip " + group.category));
+  const label = group.name === "UNKNOWN" ? t("source.undisclosed") : group.name;
+  const statuses = Object.entries(group.updates).map(([name, value]) =>
+    t("source.status", { label: localizeStatus(name), n: value }));
+  if (group.category) caption.append(el("span", partyLabel(group.category), "party-chip " + group.category));
   caption.append(el("strong", label),
-    el("span", [group.quotes + " 条引述", group.articles + " 篇文章", ...statuses].join(" · "), "meta"));
+    el("span", [t("source.quotesCount", { n: group.quotes }), t("source.articlesCount", { n: group.articles }),
+      ...statuses].join(" · "), "meta"));
   summary.append(caption);
   details.append(summary);
   const body = el("div", null, "source-body");
   if (group.url) {
-    const identity = link("Wikidata 信源条目", group.url);
+    const identity = link(t("source.wikidataLink"), group.url);
     identity.classList.add("identity-link");
     body.append(identity);
   }
@@ -629,22 +1250,29 @@ function renderSummary(data) {
   $("quote-count").textContent = data.total_quotes;
   $("source-count").textContent = data.sources.length;
   $("coverage").textContent = percent(data.coverage);
-  $("distribution-base").textContent = "已匹配 " + data.tagged_quotes + " / " + data.total_quotes + " 条引述";
+  $("distribution-base").textContent = t("dist.matched", { tagged: data.tagged_quotes, total: data.total_quotes });
   $("distribution").replaceChildren(...data.distribution.map((party) => {
     const row = el("tr");
-    row.append(el("td", party.label), el("td", party.count), statCell(party.tagged_share, party.key),
+    row.append(el("td", partyLabel(party.key, party.label)), el("td", party.count), statCell(party.tagged_share, party.key),
       statCell(party.all_share, party.key));
     return row;
   }));
-  $("unconfirmed").textContent = data.unconfirmed.map(({ label, count }) => label + " " + count + " 条").join(" · ");
-  $("source-summary").textContent = data.sources.length ? "按引述数排序" : "";
+  $("unconfirmed").textContent = data.unconfirmed.map(({ label, count }) =>
+    t("report.unconfirmedItem", { label: localizeStatus(label), n: count })).join(" · ");
+  $("source-summary").textContent = data.sources.length ? t("sources.sorted") : "";
   renderSources(data.sources);
+}
+
+function partyHeading(people, quotes) {
+  const peopleText = people === 1 ? t("party.peopleOne") : t("party.peopleMany", { n: people });
+  const quotesText = quotes === 1 ? t("party.quoteOne") : t("party.quoteMany", { n: quotes });
+  return t("party.headingParts", { people: peopleText, quotes: quotesText });
 }
 
 function renderSources(groups) {
   const container = $("sources");
   if (!groups.length) {
-    container.replaceChildren(el("p", "本批引述尚无可显示的信源。", "empty"));
+    container.replaceChildren(el("p", t("sources.emptyReport"), "empty"));
     return;
   }
   const sectionState = new Map([...container.querySelectorAll(".party-section")]
@@ -655,7 +1283,7 @@ function renderSources(groups) {
   const defaultOpenKey = matchingOpen ? null : groups[0].key;
   const buckets = new Map(partyOrder.map((key) => [key, []]));
   for (const group of groups) {
-    const key = Object.hasOwn(sectionLabels, group.category || "") ? (group.category || "") : "";
+    const key = Object.hasOwn(sectionKeys, group.category || "") ? (group.category || "") : "";
     buckets.get(key).push(group);
   }
   const sections = [];
@@ -667,8 +1295,8 @@ function renderSources(groups) {
     section.open = sectionState.get(key) ?? true;
     const heading = el("summary", null, "party-heading");
     const quoteTotal = members.reduce((total, group) => total + group.quotes, 0);
-    heading.append(el("span", sectionLabels[key], "party-chip " + (key || "unconfirmed")),
-      el("span", members.length + " 人 · " + quoteTotal + " 条引述", "meta"));
+    heading.append(el("span", t(sectionKeys[key]), "party-chip " + (key || "unconfirmed")),
+      el("span", partyHeading(members.length, quoteTotal), "meta"));
     const list = el("div", null, "party-list");
     for (const group of members) {
       list.append(sourceEvidence(group, expanded.get(group.key) ?? group.key === defaultOpenKey));
@@ -681,13 +1309,13 @@ function renderSources(groups) {
 
 function sourceCategory(article, quote) {
   const category = article.sources?.[quote.source]?.affiliation?.category;
-  return Object.hasOwn(sectionLabels, category || "") ? (category || "") : "";
+  return Object.hasOwn(sectionKeys, category || "") ? (category || "") : "";
 }
 
 function outletRows() {
   const outlets = new Map();
   for (const article of articles.values()) {
-    const name = article.outlet || "未注明媒体";
+    const name = article.outlet || t("outlet.unknown");
     let entry = outlets.get(name);
     if (!entry) {
       entry = { name, total: 0, counts: new Map(partyOrder.map((key) => [key, 0])) };
@@ -718,8 +1346,8 @@ function renderPartyChart(summary) {
     const fill = el("span", null, "chart-fill " + party.key);
     fill.style.width = Math.max(6, Math.round((party.count / max) * 100)) + "%";
     track.append(fill);
-    row.append(el("span", party.label, "chart-label"), track,
-      el("strong", party.count + " 条 · " + percent(party.all_share), "chart-value"));
+    row.append(el("span", partyLabel(party.key, party.label), "chart-label"), track,
+      el("strong", t("chart.partyValue", { n: party.count, pct: percent(party.all_share) }), "chart-value"));
     return row;
   }));
 }
@@ -743,15 +1371,15 @@ function renderOutletChart() {
       if (!count) continue;
       const segment = el("span", null, "outlet-seg " + (key || "unconfirmed"));
       segment.style.width = Math.max(2, (count / entry.total) * 100) + "%";
-      segment.title = chartLabels[key] + " " + count + " 条";
+      segment.title = t("chart.segTitle", { party: partyLabel(key), n: count });
       track.append(segment);
     }
-    line.append(name, track, el("strong", entry.total + " 条", "outlet-total"));
+    line.append(name, track, el("strong", t("chart.outletTotal", { n: entry.total }), "outlet-total"));
     return line;
   }));
   $("outlet-legend").replaceChildren(...partyOrder.map((key) => {
     const item = el("span", null, "chart-legend-item");
-    item.append(el("span", null, "legend-swatch " + (key || "unconfirmed")), document.createTextNode(chartLabels[key]));
+    item.append(el("span", null, "legend-swatch " + (key || "unconfirmed")), document.createTextNode(partyLabel(key)));
     return item;
   }));
 }
@@ -772,21 +1400,22 @@ function renderSourceChart(summary) {
     fill.style.width = Math.max(6, Math.round((group.quotes / max) * 100)) + "%";
     track.append(fill);
     const chip = group.category
-      ? el("span", partyNames[group.category] || group.category, "party-chip " + group.category)
-      : el("span", "未确认", "party-chip unconfirmed");
-    row.append(el("span", group.name === "UNKNOWN" ? "身份未披露" : group.name, "chart-label"),
-      track, el("strong", group.quotes + " 条", "chart-value"), chip);
+      ? el("span", partyLabel(group.category, group.category), "party-chip " + group.category)
+      : el("span", t("chip.unconfirmed"), "party-chip unconfirmed");
+    row.append(el("span", group.name === "UNKNOWN" ? t("source.undisclosed") : group.name, "chart-label"),
+      track, el("strong", t("chart.sourceValue", { n: group.quotes }), "chart-value"), chip);
     return row;
   }));
 }
 
 function renderChart(summary) {
+  lastChartSummary = summary;
   const panel = $("chart-panel");
   if (!summary || !summary.total_quotes) {
     panel.hidden = true;
     return;
   }
-  $("chart-base").textContent = `已确认党籍 ${summary.tagged_quotes} 条 · 共 ${summary.total_quotes} 条引述`;
+  $("chart-base").textContent = t("chart.base", { tagged: summary.tagged_quotes, total: summary.total_quotes });
   renderPartyChart(summary);
   renderOutletChart();
   renderSourceChart(summary);
@@ -809,23 +1438,32 @@ function handle(message) {
     batchMode = message.mode;
     totalArticles = message.total;
     $("chart-panel").hidden = true;
+    lastChartSummary = null;
     $("demo-note").hidden = message.mode !== "demo";
-    $("disclaimer").textContent = message.disclaimer;
-    $("report-meta").textContent = message.model + " · " + new Date(message.generated_at).toLocaleString("zh-CN");
+    disclaimerRaw = message.disclaimer || "";
+    renderDisclaimer();
+    lastReportMeta = { model: message.model, generatedAt: new Date(message.generated_at) };
+    renderReportMeta();
     renderIssues();
     renderSummary(message.summary);
-    updatePending(`正在分析 ${message.total} 篇文章…`, 0.35);
+    updatePending("pending.progress", { n: message.total }, 0.35);
   } else if (message.event === "progress") {
-    const phase = message.stage === "extracting" ? "正在提取引述" :
-      (batchMode === "demo" ? "正在加载示例党籍" : "正在查询 Wikidata");
-    setBadge("running", [phase, message.title].filter(Boolean).join(" · "));
-    updatePending([phase, message.title].filter(Boolean).join(" · "),
-      0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+    const phaseKey = message.stage === "extracting" ? "progress.extracting" :
+      (batchMode === "demo" ? "progress.demoAffiliations" : "progress.wikidata");
+    const phase = t(phaseKey);
+    if (message.title) {
+      const args = { phase, title: message.title };
+      setBadge("running", "status.withTitle", args);
+      updatePending("status.withTitle", args, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+    } else {
+      setBadge("running", phaseKey);
+      updatePending(phaseKey, null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+    }
   } else if (message.event === "article") {
     articles.set(message.article.id, message.article);
     renderIssues();
     renderSummary(message.summary);
-    updatePending(null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+    updatePending(null, null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
   } else if (message.event === "source") {
     const article = articles.get(message.article_id);
     article.sources[message.source.id] = message.source;
@@ -836,16 +1474,17 @@ function handle(message) {
     renderChart(message.summary);
     const failed = message.summary.failed;
     stopPending();
-    setBadge(failed ? "error" : "done", failed ? "处理结束 · " + failed + " 篇失败" : "本批分析完成");
+    if (failed) setBadge("error", "badge.finishedFailed", { n: failed });
+    else setBadge("done", "badge.finished");
   }
 }
 
 async function readEvents(response) {
   if (!response.ok) {
     const data = await response.json();
-    throw new Error(data.error || "分析请求失败。");
+    throw new Error(data.error || t("error.analyze"));
   }
-  if (!response.body) throw new Error("浏览器无法读取分析进度。");
+  if (!response.body) throw new Error(t("error.noStream"));
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let finished = false;
@@ -862,7 +1501,7 @@ async function readEvents(response) {
       finished ||= data.event === "done";
     }
   }
-  if (!finished) throw new Error("连接中断，页面保留已经返回的分析结果。");
+  if (!finished) throw new Error(t("error.interrupted"));
 }
 
 async function run(demo) {
@@ -878,10 +1517,10 @@ async function run(demo) {
   const limit = Number($("max-tokens").value);
   if (!demo && limit >= 256 && limit <= 8192) payload.max_tokens = Math.round(limit);
   setDownloads(false);
-  $("form-error").textContent = "";
+  setFormError();
   setBusy(true);
-  if ($("pending-panel").hidden) startPending(demo ? "正在加载离线样例…" : "正在提交分析…");
-  setBadge("running", "正在提交分析…");
+  if ($("pending-panel").hidden) startPending(demo ? "pending.loadingDemo" : "pending.submitting");
+  setBadge("running", "badge.submitting");
   try {
     const response = await fetch("/api/analyze", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -889,7 +1528,7 @@ async function run(demo) {
     await readEvents(response);
   } catch (error) {
     stopPending();
-    setBadge("error", error.message);
+    setBadge("error", "", null, error.message);
   } finally {
     setBusy(false);
     setDownloads(articles.size > 0);
@@ -897,13 +1536,16 @@ async function run(demo) {
 }
 
 function setDownloads(enabled) {
+  downloadsEnabled = enabled;
   for (const button of downloadButtons) {
     button.disabled = !enabled || (button.dataset.format !== "html" && !batchReport);
   }
   const count = [...articles.values()].reduce((total, article) => total + article.quotes.length, 0);
-  $("download-state").textContent = enabled
-    ? (batchReport ? pluralCount(count, "条引述可下载。") : "可下载已显示的 HTML。")
-    : "分析结束后可下载。";
+  let message;
+  if (!enabled) message = t("download.default");
+  else if (batchReport) message = t("download.ready", { n: formatNum(count) });
+  else message = t("download.htmlOnly");
+  $("download-state").textContent = message;
 }
 
 function csvCell(value) {
@@ -947,33 +1589,87 @@ async function download(format) {
       return;
     }
     const response = await fetch("/style.css");
-    if (!response.ok) throw new Error("无法读取报告样式。");
+    if (!response.ok) throw new Error(t("error.reportStyles"));
     const styles = await response.text();
     const copy = $("report").cloneNode(true);
     copy.querySelector(".report-header").hidden = false;
     for (const item of copy.querySelectorAll("[data-source-key]")) item.removeAttribute("data-source-key");
-    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    const html = '<!doctype html><html lang="' + (lang === "en" ? "en" : "zh-CN") + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">' +
-      "<title>引述与信源报告</title><style>" + styles + '</style></head><body class="export">' +
+      "<title>" + t("report.title") + "</title><style>" + styles + '</style></head><body class="export">' +
       copy.outerHTML + "</body></html>";
     saveFile(html, "quotation-report.html", "text/html;charset=utf-8");
   } catch (error) {
-    setBadge("error", error.message);
+    setBadge("error", "", null, error.message);
   }
 }
 
 function showKey(visible) {
   keyInput.type = visible ? "text" : "password";
-  $("key-toggle").textContent = visible ? "隐藏" : "显示";
-  $("key-toggle").setAttribute("aria-label", visible ? "隐藏 API Key" : "显示 API Key");
+  $("key-toggle").textContent = visible ? t("key.hide") : t("key.show");
+  $("key-toggle").setAttribute("aria-label", visible ? t("key.hideAria") : t("key.showAria"));
+}
+
+function renderEmptyDistribution() {
+  tableText($("distribution"), t("dist.empty"));
+}
+
+function renderEmptySources() {
+  $("sources").replaceChildren(el("p", t("sources.emptyInitial"), "empty"));
+}
+
+function retranslateModelOptions() {
+  const placeholder = modelInput.querySelector("option[disabled]");
+  if (placeholder) placeholder.textContent = t("model.chooseModel");
+}
+
+function applyLang(next) {
+  lang = next === "en" ? "en" : "zh";
+  try {
+    localStorage.setItem("quotation.lang", lang);
+  } catch {}
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  document.title = t("app.title");
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+  for (const node of document.querySelectorAll("[data-i18n-aria]")) node.setAttribute("aria-label", t(node.dataset.i18nAria));
+  if (serverKey) $("connection-intro").textContent = t("conn.serverKeyIntro");
+  const toggle = $("lang-toggle");
+  toggle.textContent = lang === "en" ? t("lang.zhLabel") : t("lang.enLabel");
+  toggle.setAttribute("aria-label", t(lang === "en" ? "lang.toZhAria" : "lang.toEnAria"));
+  toggle.title = t(lang === "en" ? "lang.toZh" : "lang.toEn");
+  retranslateCards();
+  if (lastSummary) {
+    renderSummary(lastSummary);
+    if (lastChartSummary) renderChart(lastChartSummary);
+  } else {
+    renderEmptyDistribution();
+    renderEmptySources();
+  }
+  if (batchItems.length) renderBatchResults();
+  renderIssues();
+  updateForm();
+  renderConnection();
+  renderBadge();
+  renderPendingStep();
+  renderBatchStatus();
+  renderFetchStatus();
+  renderFormError();
+  renderWiki();
+  renderReportMeta();
+  renderDisclaimer();
+  setDownloads(downloadsEnabled);
+  retranslateModelOptions();
+  showKey(keyInput.type === "text");
 }
 
 $("verify").addEventListener("click", verify);
 $("key-toggle").addEventListener("click", () => showKey(keyInput.type === "password"));
+$("lang-toggle").addEventListener("click", () => applyLang(lang === "zh" ? "en" : "zh"));
 keyInput.addEventListener("input", resetConnection);
 baseInput.addEventListener("input", resetConnection);
 baseInput.addEventListener("blur", () => {
-  if (baseInput.value.trim() && !parsedAddress(baseInput.value)) connection("请填写有效的 HTTPS 地址，或使用内网 IP 的 HTTP 地址。", "invalid");
+  if (baseInput.value.trim() && !parsedAddress(baseInput.value)) connection("conn.badAddress", null, "invalid");
 });
 for (const input of [baseInput, keyInput, manualInput]) {
   input.addEventListener("keydown", (event) => {
@@ -985,12 +1681,12 @@ for (const input of [baseInput, keyInput, manualInput]) {
 }
 manualInput.addEventListener("input", () => {
   verified = false;
-  connection("", "manual");
+  connection("", null, "manual");
   updateForm();
 });
 modelInput.addEventListener("change", () => {
   verified = availableModels.includes(modelInput.value);
-  connection("", verified ? "good" : "select");
+  connection("", null, verified ? "good" : "select");
   updateForm();
 });
 $("add").addEventListener("click", () => addArticle());
@@ -1020,6 +1716,14 @@ $("batch-toggle").addEventListener("click", () => {
   $("batch-results").classList.toggle("expanded");
   renderBatchResults();
 });
+$("batch-clear").addEventListener("click", () => {
+  batchItems.splice(0, batchItems.length);
+  $("batch-keyword").value = "";
+  setBatchStatus();
+  renderBatchResults();
+  updateForm();
+  $("batch-keyword").focus();
+});
 $("batch-keyword").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.isComposing) {
     event.preventDefault();
@@ -1034,38 +1738,38 @@ form.addEventListener("submit", (event) => {
   run(false);
 });
 addArticle();
-tableText($("distribution"), "运行分析后显示党籍分布。");
+renderEmptyDistribution();
+applyLang(lang);
 fetchJSON("/api/config").then((data) => {
-  $("disclaimer").textContent = data.disclaimer;
+  disclaimerRaw = data.disclaimer || "";
+  renderDisclaimer();
   if (Number(data.max_tokens) >= 256) $("max-tokens").value = Number(data.max_tokens);
   if (data.server_key) {
     serverKey = true;
     keyInput.value = "";
-    $("connection-intro").textContent = "本站已配置服务端密钥：密钥不经过浏览器，填好地址即可连接。";
-    connection("服务端密钥已就绪，请连接模型。", "manual");
+    $("connection-intro").textContent = t("conn.serverKeyIntro");
+    connection("conn.serverKeyReady", null, "manual");
   }
   updateForm();
 }).catch(() => {});
 
 const wikiBadge = $("wiki-health");
 async function checkWikidata() {
-  wikiBadge.dataset.state = "working";
-  wikiBadge.textContent = "Wikidata 检测中";
-  wikiBadge.title = "";
+  wikiView = { state: "working", key: "wiki.checking", params: null, raw: "" };
+  renderWiki();
   try {
     const data = await fetchJSON("/api/wikidata-health");
     if (data.ok) {
-      wikiBadge.dataset.state = "good";
-      wikiBadge.textContent = `Wikidata 可用 · ${data.latency_ms} ms`;
-      wikiBadge.title = data.proxied ? "已通过代理连接 Wikidata" : "已直连 Wikidata";
+      wikiView = { state: "good", key: "wiki.available", params: { ms: data.latency_ms },
+        raw: data.proxied ? t("wiki.proxyTitle") : t("wiki.directTitle") };
     } else {
-      wikiBadge.dataset.state = "bad";
-      wikiBadge.textContent = data.status === "timeout" ? "Wikidata 超时" : "Wikidata 不可用";
-      wikiBadge.title = data.hint || data.detail || "";
+      wikiView = { state: "bad", key: data.status === "timeout" ? "wiki.timeout" : "wiki.down",
+        params: null, raw: data.hint || data.detail || "" };
     }
+    renderWiki();
   } catch {
-    wikiBadge.dataset.state = "bad";
-    wikiBadge.textContent = "Wikidata 检测失败";
+    wikiView = { state: "bad", key: "wiki.checkFailed", params: null, raw: "" };
+    renderWiki();
   }
 }
 $("wiki-check").addEventListener("click", checkWikidata);

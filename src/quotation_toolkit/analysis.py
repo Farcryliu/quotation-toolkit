@@ -1,11 +1,20 @@
 """Expand v4 anchors and aggregate the current batch."""
 
 from collections import Counter
+import re
 
-from .affiliations import CATEGORY_LABELS, STATUS_LABELS, outcome
+from .affiliations import CATEGORY_LABELS, STATUS_LABELS, outcome, strip_titles
 from .evidence import article_sentences, quote_sentences
 from .model import runner, validate_draft
 from .selector_recovery import normalize_locations
+
+
+def normalize_name(name):
+    """Canonical identity key so one spelling of a name is resolved only once."""
+    text = strip_titles(str(name or "").strip())
+    text = re.sub(r"[“”‘’\"'`«»]", "", text)
+    text = re.sub(r"[\.,;:!?()\[\]]", " ", text)
+    return " ".join(text.casefold().split())
 
 
 def extracted_article(article, draft):
@@ -61,9 +70,21 @@ def article_result(article):
             "sources": {}, "alignment_issues": 0}
 
 
-def annotate_sources(article, wikidata):
+def annotate_sources(article, wikidata, cache=None):
+    """Resolve every source once per distinct name across the whole batch.
+
+    ``cache`` is shared by the caller between articles. The first matching name
+    keeps the outcome, so a person named in ten articles costs one lookup.
+    """
     for source in article["sources"].values():
+        key = normalize_name(source["name"])
+        if cache is not None and key in cache:
+            source["affiliation"] = cache[key]
+            yield source
+            continue
         source["affiliation"] = wikidata.resolve(source, article["date"])
+        if cache is not None and key:
+            cache[key] = source["affiliation"]
         yield source
     article["status"] = "complete"
 
@@ -87,13 +108,19 @@ def summarize(articles):
                 parties[match["category"]] += 1
             else:
                 unresolved[status] += 1
-            group = match.get("qid") if status != "unmatched" else None
-            key = group or f"{article['id']}:{source['id']}"
+            if status == "anonymous":
+                key = f"anonymous:{article['id']}:{source['id']}"
+                group = ""
+            else:
+                group = "" if status == "unmatched" else match.get("qid") or ""
+                key = group or "name:" + normalize_name(match.get("name") or source["name"])
+            name = match.get("name") or source["name"]
             aggregate = sources.setdefault(key, {
-                "key": key, "name": match.get("name", source["name"]), "qid": group,
+                "key": key, "name": name, "qid": group,
                 "url": match.get("entity_url") if group else None, "quotes": 0, "articles": set(),
                 "category": match.get("category") if status in tagged_statuses else "",
                 "updates": Counter(), "types": Counter(), "quote_refs": [],
+                "tokens": set(normalize_name(name).split()), "tail": normalize_name(name).split()[-1:],
             })
             aggregate["quotes"] += 1
             aggregate["articles"].add(article["id"])
@@ -107,14 +134,47 @@ def summarize(articles):
             aggregate["updates"][label] += 1
             if quote["type"] in {"direct", "indirect", "mixed"}:
                 aggregate["types"][quote["type"]] += 1
+    sources = _merge_aliases(sources.values())
     tagged = sum(parties.values())
     distribution = [{"label": label, "key": key, "count": parties[key], "tagged_share": pct(parties[key], tagged),
                      "all_share": pct(parties[key], total)} for key, label in CATEGORY_LABELS.items()]
     distribution.append({"label": "未确认党籍", "key": "unconfirmed", "count": total - tagged,
                          "tagged_share": None, "all_share": pct(total - tagged, total)})
-    ranked = sorted(sources.values(), key=lambda group: (-group["quotes"], group["name"].casefold()))
+    ranked = sorted(sources, key=lambda group: (-group["quotes"], group["name"].casefold()))
     return {"total_quotes": total, "tagged_quotes": tagged, "coverage": pct(tagged, total),
             "done": article_states["complete"] + article_states["failed"], "failed": article_states["failed"],
-            "sources": [{**group, "articles": len(group["articles"])} for group in ranked],
+            "sources": [{**{key: value for key, value in group.items() if key not in ("tokens", "tail")},
+                         "articles": len(group["articles"])} for group in ranked],
             "distribution": distribution,
             "unconfirmed": [{"label": STATUS_LABELS[key], "count": count} for key, count in unresolved.most_common()]}
+
+
+def _merge_aliases(groups):
+    """Fold "Jimmy Wu" into "Jiming “Jimmy” Wu" so one person gets one row.
+
+    Only unresolved, name-keyed groups are folded, and only when the shorter
+    name is a token subset of the longer one that ends with the same surname.
+    Resolved groups already merge on their Wikidata id.
+    """
+    ordered = sorted(groups, key=lambda group: -len(group["tokens"]))
+    merged = []
+    for group in ordered:
+        target = None
+        if not group["qid"] and len(group["tokens"]) >= 2 and group["tail"]:
+            for candidate in merged:
+                if candidate["qid"] or len(candidate["tokens"]) < 2:
+                    continue
+                if group["tokens"] <= candidate["tokens"] and group["tail"] == candidate["tail"]:
+                    target = candidate
+                    break
+        if target is None:
+            merged.append(group)
+            continue
+        target["quotes"] += group["quotes"]
+        target["articles"] |= group["articles"]
+        target["quote_refs"].extend(group["quote_refs"])
+        target["updates"] += group["updates"]
+        target["types"] += group["types"]
+        if len(group["name"]) > len(target["name"]):
+            target["name"] = group["name"]
+    return merged

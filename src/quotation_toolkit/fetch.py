@@ -202,6 +202,9 @@ def _clean_date(value):
 
 def fetch_article(url):
     target = checked_url(url.strip())
+    host = urlsplit(target).hostname or ""
+    if host == "news.google.com" or host.endswith(".news.google.com"):
+        raise FetchError("这是 Google 新闻的跳转页，无法直接抓取正文；请点“打开原文”用浏览器阅读。")
     request = Request(target, headers={"User-Agent": USER_AGENT,
                                        "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
                                        "Accept-Language": "en-US,en;q=0.9"})

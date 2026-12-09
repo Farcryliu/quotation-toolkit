@@ -4,111 +4,115 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>搜信源 · 美国新闻引述与信源分析</title>
+  <title>搜信源 · US News Quotations & Source Analysis</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="wrap brand"><span class="brand-icon" aria-hidden="true">“</span><span class="brand-name">搜信源</span><span class="brand-sub">美国新闻引述与信源分析</span></div>
+    <div class="wrap topbar-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">“</span><span class="brand-name">搜信源</span><span class="brand-sub" data-i18n="brand.sub">US news quotations & source analysis</span></div>
+      <button class="text-button lang-toggle" id="lang-toggle" type="button" aria-label="切换到中文">中文</button>
+    </div>
   </header>
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1>谁在新闻中发声？</h1>
-        <p>提取美国英文新闻中的引述，汇总信源和可查证的党籍。当前仅支持美国新闻。</p>
+        <h1 data-i18n="hero.title">Who gets to speak in the news?</h1>
+        <p data-i18n="hero.sub">Extract quotations from US English-language news, then map each source and any verifiable party affiliation. US news only for now.</p>
       </div>
       <div class="hero-actions">
-        <button class="button secondary" id="demo" type="button">运行离线样例</button>
-        <span class="connection-badge" id="wiki-health" data-state="working" role="status" aria-live="polite">Wikidata 检测中</span>
-        <button class="button ghost" id="wiki-check" type="button">重测信源库</button>
+        <button class="button secondary" id="demo" type="button" data-i18n="actions.demo">Run offline sample</button>
+        <span class="connection-badge" id="wiki-health" data-state="working" role="status" aria-live="polite">Checking Wikidata</span>
+        <button class="button ghost" id="wiki-check" type="button" data-i18n="actions.wikiCheck">Recheck source directory</button>
       </div>
     </section>
     <div class="workspace">
-      <aside class="panel input-panel" aria-label="输入文本与模型连接">
+      <aside class="panel input-panel" aria-label="Input text and model connection" data-i18n-aria="aria.inputPanel">
         <form id="input-form">
           <section class="input-section model-connection" aria-labelledby="connection-title">
             <div class="connection-heading">
-              <h2 id="connection-title">模型连接</h2>
-              <span class="connection-badge" id="connection-status">未连接</span>
+              <h2 id="connection-title" data-i18n="model.title">Model connection</h2>
+              <span class="connection-badge" id="connection-status">Not connected</span>
             </div>
-            <p class="connection-intro" id="connection-intro">支持 OpenAI 兼容的聊天补全接口。</p>
+            <p class="connection-intro" id="connection-intro" data-i18n="model.intro">Works with OpenAI-compatible chat completion endpoints.</p>
             <div class="field">
-              <label for="base-url">API 地址</label>
+              <label for="base-url" data-i18n="model.apiUrl">API endpoint</label>
               <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
                 spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
-              <p class="helper" id="address-help">可粘贴 Base URL 或完整的 /chat/completions 地址。</p>
+              <p class="helper" id="address-help" data-i18n="model.addressHelp">Paste a base URL or a full /chat/completions URL.</p>
             </div>
             <div class="field" id="key-field">
-              <label for="key">API Key</label>
+              <label for="key" data-i18n="model.apiKey">API key</label>
               <div class="key-row">
-                <input type="password" id="key" placeholder="粘贴 API Key" autocomplete="off" spellcheck="false" maxlength="1024">
-                <button type="button" class="key-toggle" id="key-toggle" aria-label="显示 API Key" aria-controls="key">显示</button>
+                <input type="password" id="key" placeholder="Paste API key" autocomplete="off" spellcheck="false" maxlength="1024" data-i18n-placeholder="model.keyPlaceholder">
+                <button type="button" class="key-toggle" id="key-toggle" aria-label="Show API key" aria-controls="key">Show</button>
               </div>
-              <p class="helper privacy" id="key-note">密钥只保存在本页内存，刷新即清除；不会写入日志或磁盘，也不会发给所选模型服务以外的任何地方。</p>
+              <p class="helper privacy" id="key-note" data-i18n="model.keyNote">The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.</p>
             </div>
             <div class="field model-field" id="model-field" hidden>
-              <label for="model">可用模型</label>
+              <label for="model" data-i18n="model.availableModels">Available models</label>
               <select id="model"></select>
             </div>
             <div class="field model-field" id="manual-field" hidden>
-              <label for="model-id">模型 ID</label>
-              <input id="model-id" type="text" placeholder="填入服务商提供的模型 ID" spellcheck="false" autocomplete="off" maxlength="251">
+              <label for="model-id" data-i18n="model.modelId">Model ID</label>
+              <input id="model-id" type="text" placeholder="Enter the model ID from your provider" spellcheck="false" autocomplete="off" maxlength="251" data-i18n-placeholder="model.modelIdPlaceholder">
             </div>
             <details class="advanced" id="advanced">
-              <summary>高级设置</summary>
+              <summary data-i18n="model.advanced">Advanced settings</summary>
               <div class="field">
-                <label for="max-tokens">单次输出上限（tokens）</label>
+                <label for="max-tokens" data-i18n="model.maxTokens">Max output per request (tokens)</label>
                 <input id="max-tokens" type="number" min="256" max="8192" step="256" inputmode="numeric">
-                <p class="helper">不要超过模型上下文与账户限额。界面默认 2048，长文或多篇时再调大。</p>
+                <p class="helper" data-i18n="model.maxTokensHelp">Stay within the model's context window and your account limit. The interface defaults to 2048; raise it for long articles or many at once.</p>
               </div>
             </details>
-            <button class="button primary connect-button" id="verify" type="button" disabled>连接模型</button>
+            <button class="button primary connect-button" id="verify" type="button" disabled>Connect model</button>
             <p class="helper destination" id="destination" hidden></p>
             <p class="helper connection" id="connection" aria-live="polite"></p>
           </section>
           <section class="input-section batch-search" aria-labelledby="batch-title">
             <div class="section-heading">
-              <h2 id="batch-title">关键词批量检索</h2>
+              <h2 id="batch-title" data-i18n="batch.title">Batch keyword search</h2>
               <div class="input-actions">
-                <span class="meta">美国新闻</span>
-                <button class="text-button" id="batch-toggle" type="button" hidden>展开全部</button>
+                <span class="meta" data-i18n="batch.meta">US news · Bing + Google</span>
+                <button class="text-button" id="batch-toggle" type="button" hidden>Show all</button>
+                <button class="text-button" id="batch-clear" type="button" hidden data-i18n="batch.clear">Clear</button>
               </div>
             </div>
             <div class="url-import batch-row">
-              <label for="batch-keyword" class="visually-hidden">搜索关键词</label>
-              <input id="batch-keyword" type="text" placeholder="英文关键词，如 tariff、Senate vote" autocomplete="off" spellcheck="false" maxlength="100">
-              <select id="batch-count" aria-label="检索条数">
-                <option value="6">6 条</option>
-                <option value="10" selected>10 条</option>
-                <option value="15">15 条</option>
+              <label for="batch-keyword" class="visually-hidden" data-i18n="aria.searchKeyword">Search keyword</label>
+              <input id="batch-keyword" type="text" placeholder="English keywords, e.g. tariff, Senate vote" autocomplete="off" spellcheck="false" maxlength="100" data-i18n-placeholder="batch.placeholder">
+              <select id="batch-count" aria-label="Number of results">
+                <option value="6" data-i18n="batch.count6">6 results</option>
+                <option value="10" selected data-i18n="batch.count10">10 results</option>
+                <option value="15" data-i18n="batch.count15">15 results</option>
               </select>
-              <button class="button secondary" id="batch-search" type="button">检索</button>
+              <button class="button secondary" id="batch-search" type="button" data-i18n="batch.search">Search</button>
             </div>
             <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
             <ul class="batch-results" id="batch-results" hidden></ul>
-            <button class="button primary" id="batch-run" type="button" hidden disabled>抓取并分析选中文章</button>
+            <button class="button primary" id="batch-run" type="button" hidden disabled>Fetch &amp; analyze selected articles</button>
           </section>
           <section class="input-section articles-input">
             <div class="section-heading">
-              <h2>文章</h2>
+              <h2 data-i18n="articles.title">Articles</h2>
               <div class="input-actions">
-                <button class="text-button" id="sample" type="button">填入示例</button>
-                <label for="files" class="file-label" id="file-label">导入 .txt</label>
+                <button class="text-button" id="sample" type="button" data-i18n="articles.sample">Fill with sample</button>
+                <label for="files" class="file-label" id="file-label" data-i18n="articles.import">Import .txt</label>
               </div>
             </div>
             <input id="files" class="file-input" type="file" accept=".txt,text/plain" multiple>
             <div class="url-import">
-              <label for="article-url" class="visually-hidden">新闻链接</label>
-              <input id="article-url" type="url" inputmode="url" placeholder="粘贴新闻链接，自动抓取标题、媒体、日期和正文" autocomplete="off" spellcheck="false" maxlength="2048">
-              <button class="button secondary" id="fetch-url" type="button">抓取</button>
+              <label for="article-url" class="visually-hidden" data-i18n="aria.newsLink">News link</label>
+              <input id="article-url" type="url" inputmode="url" placeholder="Paste a news link to fetch the title, outlet, date and body automatically" autocomplete="off" spellcheck="false" maxlength="2048" data-i18n-placeholder="articles.urlPlaceholder">
+              <button class="button secondary" id="fetch-url" type="button" data-i18n="articles.fetch">Fetch</button>
             </div>
             <p class="helper fetch-status" id="fetch-status" role="status" aria-live="polite"></p>
             <div id="inputs"></div>
-            <button class="button secondary add" id="add" type="button">＋ 添加文章</button>
+            <button class="button secondary add" id="add" type="button" data-i18n="articles.add">＋ Add article</button>
           </section>
           <div class="input-section run-controls">
-            <button class="button primary" id="run" type="submit" disabled>提取引述</button>
+            <button class="button primary" id="run" type="submit" data-i18n="actions.run" disabled>Extract quotations</button>
             <p class="helper" id="form-error" role="status"></p>
           </div>
         </form>
@@ -117,13 +121,13 @@
         <div class="result-actions">
           <div class="run-state">
             <span class="state-dot" id="state-dot" aria-hidden="true"></span>
-            <span id="progress" aria-live="polite">等待分析</span>
+            <span id="progress" aria-live="polite">Waiting to start</span>
           </div>
-          <label class="tz-picker" for="timezone">时间显示
+          <label class="tz-picker" for="timezone"><span data-i18n="tz.label">Times shown</span>
             <select id="timezone">
-              <option value="both" selected>美东 + 北京</option>
-              <option value="eastern">美国东部</option>
-              <option value="beijing">北京时间</option>
+              <option value="both" selected data-i18n="tz.both">US Eastern + Beijing</option>
+              <option value="eastern" data-i18n="tz.eastern">US Eastern</option>
+              <option value="beijing" data-i18n="tz.beijing">Beijing time</option>
             </select>
           </label>
         </div>
@@ -131,73 +135,73 @@
           <div class="pending-head">
             <span class="pending-spinner" aria-hidden="true"></span>
             <div>
-              <h2 id="pending-title">正在抓取并分析…</h2>
-              <p class="meta pending-step" id="pending-step">准备中</p>
+              <h2 id="pending-title" data-i18n="pending.title">Fetching and analyzing…</h2>
+              <p class="meta pending-step" id="pending-step">Preparing</p>
             </div>
             <strong class="pending-timer" id="pending-timer">00:00</strong>
           </div>
           <div class="pending-track" aria-hidden="true"><span id="pending-fill"></span></div>
-          <p class="pending-note">正在逐篇抓取正文并调用模型提取引述，这段时间右半边不会有结果，请稍候；上方状态栏也会同步当前步骤。</p>
+          <p class="pending-note" data-i18n="pending.note">Articles are being fetched one by one and sent to the model for quotation extraction. Results appear on the right when this finishes; the status line above tracks each step.</p>
         </section>
         <div id="report" class="report">
           <div class="report-header" id="report-heading" hidden>
-            <h2>引述与信源报告</h2><p id="report-meta"></p>
+            <h2 data-i18n="report.title">Quotations & Sources Report</h2><p id="report-meta"></p>
           </div>
-          <p class="demo-note" id="demo-note" hidden>离线样例使用示意文本和预置的 Wikidata 记录，未调用模型或外部 API。</p>
+          <p class="demo-note" id="demo-note" hidden data-i18n="report.demoNote">The offline sample uses illustrative text and preloaded Wikidata records. No model or external API was called.</p>
           <div class="metric-grid">
-            <div class="metric"><span>已处理文章</span><strong id="article-count">—</strong></div>
-            <div class="metric"><span>引述总数</span><strong id="quote-count">—</strong></div>
-            <div class="metric"><span>信源分组</span><strong id="source-count">—</strong></div>
-            <div class="metric metric-highlight"><span>党籍匹配覆盖率</span><strong id="coverage">—</strong></div>
+            <div class="metric"><span data-i18n="report.articles">Articles processed</span><strong id="article-count">—</strong></div>
+            <div class="metric"><span data-i18n="report.quotes">Quotations</span><strong id="quote-count">—</strong></div>
+            <div class="metric"><span data-i18n="report.sources">Source groups</span><strong id="source-count">—</strong></div>
+            <div class="metric metric-highlight"><span data-i18n="report.coverage">Affiliation coverage</span><strong id="coverage">—</strong></div>
           </div>
           <section class="panel result-panel chart-panel" id="chart-panel" hidden>
-            <div class="section-heading"><h2>批量对比图</h2><span class="meta" id="chart-base"></span></div>
+            <div class="section-heading"><h2 data-i18n="chart.title">Batch comparison charts</h2><span class="meta" id="chart-base"></span></div>
             <div class="chart-block" id="chart-party-block">
-              <h3>① 党派引述数量 / 占比</h3>
+              <h3 data-i18n="chart.partyTitle">① Quotations by party</h3>
               <div class="party-chart" id="party-chart"></div>
             </div>
             <div class="chart-block" id="chart-outlet-block">
-              <h3>② 按媒体分布</h3>
+              <h3 data-i18n="chart.outletTitle">② Distribution by outlet</h3>
               <div class="outlet-chart" id="outlet-chart"></div>
-              <div class="chart-legend" id="outlet-legend" aria-label="党派图例"></div>
+              <div class="chart-legend" id="outlet-legend" aria-label="Party legend" data-i18n-aria="chart.legendAria"></div>
             </div>
             <div class="chart-block" id="chart-source-block">
-              <h3>③ 信源人物 Top 8</h3>
+              <h3 data-i18n="chart.sourceTitle">③ Top 8 sources</h3>
               <div class="source-chart" id="source-chart"></div>
             </div>
-            <p class="helper">① 仅统计已确认党籍的引述；② 中灰色段与 ③ 的灰色胶囊代表未确认党籍。</p>
+            <p class="helper" data-i18n="chart.helper">① Counts only quotations with a confirmed affiliation; ② medium-gray segments and ③ gray chips mark unconfirmed affiliations.</p>
           </section>
           <section class="panel result-panel">
-            <div class="section-heading"><h2>引述信源的党派分布</h2><span class="meta" id="distribution-base"></span></div>
+            <div class="section-heading"><h2 data-i18n="dist.title">Party distribution of quoted sources</h2><span class="meta" id="distribution-base"></span></div>
             <div class="table-scroll">
               <table class="distribution">
-                <thead><tr><th scope="col">党籍</th><th scope="col">引述数</th><th scope="col">占已确认党籍</th><th scope="col">占全部引述</th></tr></thead>
+                <thead><tr><th scope="col" data-i18n="dist.colParty">Party</th><th scope="col" data-i18n="dist.colQuotes">Quotations</th><th scope="col" data-i18n="dist.colTagged">Share of confirmed</th><th scope="col" data-i18n="dist.colAll">Share of all</th></tr></thead>
                 <tbody id="distribution"></tbody>
               </table>
             </div>
             <p class="helper details-line" id="unconfirmed"></p>
-            <p class="notice" id="disclaimer">党籍标签仅代表外部 API 返回的公开资料及其自动匹配结果，未经人工核验，请人工验证。</p>
+            <p class="notice" id="disclaimer">Affiliation labels reflect public records returned by external APIs and automated matching. They are not human-verified—please confirm before citing.</p>
           </section>
           <section class="panel result-panel source-panel">
-            <div class="section-heading"><h2>信源汇总</h2><span class="meta" id="source-summary"></span></div>
-            <div class="legend" aria-label="原文高亮图例">
-              <span class="mark-source">信息源</span>
-              <span class="mark-cue">引述动词</span>
-              <span class="mark-object">宾语</span>
+            <div class="section-heading"><h2 data-i18n="sources.title">Source summary</h2><span class="meta" id="source-summary"></span></div>
+            <div class="legend" aria-label="Highlight legend">
+              <span class="mark-source" data-i18n="sources.legendSource">Source</span>
+              <span class="mark-cue" data-i18n="sources.legendCue">Reporting verb</span>
+              <span class="mark-object" data-i18n="sources.legendObject">Object</span>
             </div>
-            <div id="sources" class="source-list"><p class="empty">运行分析后显示信源和原文。</p></div>
+            <div id="sources" class="source-list"><p class="empty" data-i18n="sources.emptyInitial">Sources and source text appear after analysis.</p></div>
             <ul class="batch-issues" id="batch-issues" hidden></ul>
           </section>
         </div>
         <section class="panel download-panel" aria-labelledby="download-title">
           <div class="download-heading">
-            <h2 id="download-title">下载处理结果</h2>
-            <p class="helper" id="download-state" aria-live="polite">分析结束后可下载。</p>
+            <h2 id="download-title" data-i18n="download.title">Download results</h2>
+            <p class="helper" id="download-state" aria-live="polite">Downloads unlock after analysis.</p>
           </div>
           <div class="download-actions">
-            <button class="button primary" data-format="csv" type="button" disabled>CSV 数据表</button>
-            <button class="button secondary" data-format="json" type="button" disabled>JSON 数据</button>
-            <button class="button secondary" data-format="html" type="button" disabled>HTML 报告</button>
+            <button class="button primary" data-format="csv" type="button" disabled data-i18n="download.csv">CSV table</button>
+            <button class="button secondary" data-format="json" type="button" disabled data-i18n="download.json">JSON data</button>
+            <button class="button secondary" data-format="html" type="button" disabled data-i18n="download.html">HTML report</button>
           </div>
         </section>
       </div>

@@ -453,6 +453,9 @@ class Wikidata:
             return outcome("no_record", **details)
         evidence = {**details, "evidence_url": details["entity_url"] + "#P102"}
         if len(matches) > 1:
+            preferred = self.preferred_party(matches)
+            if preferred:
+                return outcome("confirmed", **evidence, **self.party_details(preferred, matches[preferred]))
             return outcome("conflict", **evidence)
         if matches:
             party_id = next(iter(matches))
@@ -463,9 +466,20 @@ class Wikidata:
             party_id = next(iter(possible))
             return outcome("confirmed", **evidence, **self.party_details(party_id, possible[party_id]))
         if len(possible) > 1:
+            preferred = self.preferred_party(possible)
+            if preferred:
+                return outcome("confirmed", **evidence, **self.party_details(preferred, possible[preferred]))
             return outcome("conflict", **evidence)
         party_id = self.latest_party(memberships)
         return outcome("confirmed", **evidence, **self.party_details(party_id, memberships[party_id]))
+
+    def preferred_party(self, party_ids):
+        """Several recorded parties (e.g. a Democrat also in the DSA): show the major one."""
+        for category in ("democratic", "republican", "independent"):
+            for party_id in party_ids:
+                if PARTIES.get(party_id) == category:
+                    return party_id
+        return None
 
     def latest_party(self, memberships):
         def end_date(claims):

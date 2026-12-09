@@ -291,3 +291,9 @@ a { color: var(--brand); text-underline-offset: 3px; }
   .url-import select, .url-import .button { width: 100%; }
   .tz-picker { margin-left: auto; }
 }
+
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.lang-toggle { flex: none; color: #cce7d9; border: 1px solid #3f6c60; border-radius: 999px;
+  padding: 4px 11px; background: transparent; font-size: 12px; font-weight: 650;
+  text-decoration: none; letter-spacing: .01em; }
+.lang-toggle:hover, .lang-toggle:focus-visible { color: #fff; background: #17493e; }

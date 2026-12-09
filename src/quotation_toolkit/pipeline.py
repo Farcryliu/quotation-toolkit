@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import time
 
 from .affiliations import DISCLAIMER, Wikidata
-from .analysis import annotate_sources, article_result, extracted_article, summarize
+from .analysis import annotate_sources, article_result, extracted_article, normalize_name, summarize
 from .example import example_articles, example_draft, example_wikidata
 from .model import ModelClient, ModelError, prepare_articles
 from .report import build_report
@@ -22,8 +22,45 @@ def connect(api_key, *, provider, base_url="", model="", factory=ModelClient):
     return factory(key, provider=provider, base_url=base_url.strip(), model=model.strip())
 
 
+def _anchor_score(source):
+    anchor = source.get("anchor") or ""
+    descriptions = source.get("descriptions") or []
+    return (sum(len(str(text).split()) for text in descriptions), len(anchor.split()))
+
+
+def best_anchors(results):
+    """The most descriptive context each distinct source name has in the batch."""
+    best = {}
+    for result in results:
+        for source in result.get("sources", {}).values():
+            key = normalize_name(source.get("name", ""))
+            if not key or key == "unknown":
+                continue
+            if key not in best or _anchor_score(source) > _anchor_score(best[key]):
+                best[key] = source
+    return best
+
+
+def _apply_best_anchors(result, best):
+    for source in result.get("sources", {}).values():
+        richer = best.get(normalize_name(source.get("name", "")))
+        if richer is None or richer is source:
+            continue
+        if richer.get("anchor"):
+            source["anchor"] = richer["anchor"]
+        if richer.get("descriptions"):
+            source["descriptions"] = richer["descriptions"]
+        if richer.get("mentions"):
+            source["mentions"] = richer["mentions"]
+
+
 def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, demo_delay=0):
-    """Run prepared articles; send optional incremental events to the local web UI."""
+    """Run prepared articles; send optional incremental events to the local web UI.
+
+    Extraction runs first for the whole batch, then Wikidata enrichment resolves
+    each distinct source name once, using the most descriptive anchor the batch
+    found for that name.
+    """
     wiki = Wikidata(example_wikidata) if demo else wikidata if wikidata is not None else Wikidata()
     metadata = {
         "mode": "demo" if demo else "live",
@@ -60,10 +97,16 @@ def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, de
             continue
         results.append(result)
         send("article", snapshot=True, article=result)
+    best = best_anchors(results)
+    cache = {}
+    for result in results:
+        if result["status"] != "enriching":
+            continue
         send("progress", stage="enriching", article_id=result["id"], title=result["title"])
         if demo_delay:
             time.sleep(demo_delay)
-        for source in annotate_sources(result, wiki):
+        _apply_best_anchors(result, best)
+        for source in annotate_sources(result, wiki, cache):
             send("source", snapshot=True, article_id=result["id"], source=source)
         send("article", snapshot=True, article=result)
     summary = summarize(results)
