@@ -88,7 +88,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .field input { min-width: 0; }
 .two-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, .85fr); gap: 7px; }
 .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.input-actions { display: flex; gap: 11px; align-items: baseline; }
+.input-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; gap: 11px; align-items: baseline; }
 .file-label, .text-button { color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; margin: 0; }
 .text-button { border: 0; background: transparent; padding: 0; font-size: 12px; font-weight: 650; }
 .file-label[aria-disabled="true"], .text-button:disabled { color: var(--muted); cursor: default; }
@@ -207,8 +207,8 @@ a { color: var(--brand); text-underline-offset: 3px; }
 .batch-results[hidden] { display: none; }
 .batch-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .batch-item:last-child { border-bottom: 0; }
-.batch-item input[type="checkbox"] { margin: 3px 0 0; flex: none; accent-color: var(--brand); }
-.batch-copy { display: grid; gap: 3px; min-width: 0; }
+.batch-item input[type="checkbox"] { width: 16px; height: 16px; padding: 0; margin: 3px 0 0; flex: none; accent-color: var(--brand); }
+.batch-copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
 .batch-copy a { color: var(--ink); overflow-wrap: anywhere; }
 .batch-copy .meta { font-size: 12px; color: var(--muted); }
 .url-import .button { grid-column: 2; width: auto; white-space: nowrap; }
