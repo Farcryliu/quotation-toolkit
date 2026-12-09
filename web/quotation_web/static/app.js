@@ -13,6 +13,7 @@ const maxArticles = 40;
 const I18N = {
   zh: {
     "app.title": "搜信源 · 美国新闻引述与信源分析",
+    "brand.name": "搜信源",
     "brand.sub": "美国新闻引述与信源分析",
     "lang.enLabel": "EN",
     "lang.zhLabel": "中文",
@@ -101,6 +102,7 @@ const I18N = {
     "field.title": "标题",
     "field.outlet": "媒体 / 出处",
     "field.date": "发布日期",
+    "field.datePlaceholder": "YYYY-MM-DD",
     "field.text": "英文正文",
     "article.number": "文章 {n}",
     "article.removeAria": "移除文章 {n}",
@@ -230,7 +232,8 @@ const I18N = {
   },
   en: {
     "app.title": "搜信源 · US News Quotations & Source Analysis",
-    "brand.sub": "US news quotations & source analysis",
+    "brand.name": "搜信源",
+    "brand.sub": "Quotations & source analysis",
     "lang.enLabel": "EN",
     "lang.zhLabel": "中文",
     "lang.toEn": "Switch to English",
@@ -318,6 +321,7 @@ const I18N = {
     "field.title": "Title",
     "field.outlet": "Outlet / publication",
     "field.date": "Publication date",
+    "field.datePlaceholder": "YYYY-MM-DD",
     "field.text": "Article text",
     "article.number": "Article {n}",
     "article.removeAria": "Remove article {n}",
@@ -448,6 +452,10 @@ const I18N = {
 };
 
 function readStoredLang() {
+  try {
+    const query = new URLSearchParams(location.search).get("lang");
+    if (query === "en" || query === "zh") return query;
+  } catch {}
   try {
     return localStorage.getItem("quotation.lang") === "en" ? "en" : "zh";
   } catch {
@@ -616,6 +624,8 @@ function translateCard(card, index) {
   const area = card.querySelector("textarea");
   if (title) title.placeholder = t("field.optional");
   if (outlet) outlet.placeholder = t("field.optional");
+  const date = card.querySelector("[name=date]");
+  if (date) date.placeholder = t("field.datePlaceholder");
   if (area) area.placeholder = t("article.placeholder");
   const counter = card.querySelector(".char-count");
   if (counter && area) counter.textContent = t("chars.count", { n: formatNum(area.value.length) });
@@ -657,7 +667,8 @@ function addArticle(article = {}) {
   title.maxLength = 200;
   const outlet = input("text", "outlet", article.outlet, t("field.optional"));
   outlet.maxLength = 160;
-  const date = input("date", "date", article.date);
+  const date = input("text", "date", article.date, t("field.datePlaceholder"));
+  date.autocomplete = "off";
   const fields = el("div", null, "two-fields");
   fields.append(field(t("field.title"), title), field(t("field.outlet"), outlet));
   const note = el("p", null, "helper fetch-note");

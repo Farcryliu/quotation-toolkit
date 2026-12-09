@@ -20,11 +20,12 @@
 body { margin: 0; color: var(--ink); background: var(--canvas); }
 .wrap { max-width: 1460px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 58px); }
 .topbar { color: #fafffa; background: var(--brand-dark); }
-.brand { display: flex; align-items: center; gap: 11px; min-height: 61px; font-size: 15px; font-weight: 650; }
-.brand-name { font-size: 16px; font-weight: 720; letter-spacing: .01em; }
-.brand-sub { padding-left: 12px; border-left: 1px solid #3f6c60; color: #b9d2c7; font-size: 12px;
-  font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
-.brand-icon { display: inline-grid; place-content: center; line-height: .9; height: 30px; width: 30px; border: 1px solid #97baab;
+.brand { display: flex; align-items: center; gap: 12px; min-height: 61px; }
+.brand-text { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.brand-name { font-size: 17px; font-weight: 720; letter-spacing: .02em; line-height: 1.15; white-space: nowrap; }
+.brand-sub { color: #a9c7bb; font-size: 11px; font-weight: 500; letter-spacing: .09em; line-height: 1.2;
+  text-transform: uppercase; }
+.brand-icon { display: inline-grid; place-content: center; line-height: .9; height: 32px; width: 32px; border: 1px solid #97baab;
   border-radius: 7px; padding-top: 9px; color: #cce7d9; font: bold 28px/.75 Georgia, serif; }
 .hero { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 31px 0 25px; }
 .hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -38,7 +39,7 @@ body { margin: 0; color: var(--ink); background: var(--canvas); }
 .input-section { padding: 17px 18px; }
 .input-section + .input-section { border-top: 1px solid var(--line); }
 h2 { font-size: 17px; margin: 0; letter-spacing: -.015em; }
-.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; margin: 0 0 12px; }
+.section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; min-width: 0; margin: 0 0 12px; }
 .model-connection { padding-top: 19px; }
 .connection-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .connection-intro { margin: 6px 0 15px; color: var(--muted); font-size: 12px; line-height: 1.55; }
@@ -197,9 +198,10 @@ a { color: var(--brand); text-underline-offset: 3px; }
   gap: 12px; margin-top: 12px; padding: 15px 16px; border-color: #d9e4da; background: #f2f7f1; }
 .download-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .download-actions .primary { width: auto; }
-.url-import { display: flex; gap: 6px; margin: 0 0 4px; }
-.url-import input { min-width: 0; flex: 1; }
-.url-import select { width: auto; flex: none; }
+.url-import { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 0 0 4px; }
+.url-import input { grid-column: 1 / -1; min-width: 0; }
+.url-import select { grid-column: 1; width: 100%; }
+.batch-meta { margin: -6px 0 10px; }
 .batch-results { list-style: none; margin: 12px 0 0; padding: 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; }
 .batch-results.expanded { max-height: none; }
 .batch-results[hidden] { display: none; }
@@ -209,7 +211,7 @@ a { color: var(--brand); text-underline-offset: 3px; }
 .batch-copy { display: grid; gap: 3px; min-width: 0; }
 .batch-copy a { color: var(--ink); overflow-wrap: anywhere; }
 .batch-copy .meta { font-size: 12px; color: var(--muted); }
-.url-import .button { width: auto; flex: none; white-space: nowrap; }
+.url-import .button { grid-column: 2; width: auto; white-space: nowrap; }
 .fetch-status.good { color: var(--brand); }
 .fetch-status.bad { color: var(--negative); }
 .fetch-note { margin: 0 0 8px; }
@@ -287,8 +289,8 @@ a { color: var(--brand); text-underline-offset: 3px; }
   .report .section-heading { align-items: start; flex-direction: column; gap: 3px; }
   .result-panel { padding: 12px; }
   .result-actions { flex-wrap: wrap; }
-  .url-import { flex-direction: column; }
-  .url-import select, .url-import .button { width: 100%; }
+  .url-import { grid-template-columns: minmax(0, 1fr); }
+  .url-import .button { grid-column: 1; width: 100%; }
   .tz-picker { margin-left: auto; }
 }
 
