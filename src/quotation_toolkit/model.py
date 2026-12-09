@@ -16,6 +16,9 @@ from .selector_recovery import apply_repairs, missing_locations, normalize_locat
 
 
 PROMPT = files("quotation_toolkit").joinpath("data", "quotation_extraction_v4_1_model_en.md").read_text(encoding="utf-8")
+MAX_ARTICLES = 40
+MAX_WEB_ARTICLES = 1000
+MAX_ARTICLE_CHARS = 50_000
 DEFAULT_SCHOOL_MODEL = "google/gemma-4-31B-it"
 PROVIDER_URLS = {"openai": "https://api.openai.com/v1", "deepseek": "https://api.deepseek.com"}
 
@@ -323,9 +326,9 @@ def validate_draft(draft, article):
         raise ModelError("模型返回的引述 JSON 结构无效。")
 
 
-def prepare_articles(data):
-    if not isinstance(data, list) or not 1 <= len(data) <= 40:
-        raise ValueError("请输入 1 至 40 篇文章。")
+def prepare_articles(data, *, limit=MAX_ARTICLES):
+    if not isinstance(data, list) or not 1 <= len(data) <= limit:
+        raise ValueError(f"请输入 1 至 {limit} 篇文章。")
     articles = []
     for num, item in enumerate(data, 1):
         if not isinstance(item, dict):
@@ -334,7 +337,7 @@ def prepare_articles(data):
         published_at = item.get("published_at", "")
         if not all(isinstance(value, str) for value in (text, title, published, outlet, published_at)):
             raise ValueError(f"第 {num} 篇文章的格式无效。")
-        if not text.strip() or len(text) > 50_000:
+        if not text.strip() or len(text) > MAX_ARTICLE_CHARS:
             raise ValueError(f"第 {num} 篇正文需要包含 1 至 50,000 个字符。")
         if published_at:
             try:

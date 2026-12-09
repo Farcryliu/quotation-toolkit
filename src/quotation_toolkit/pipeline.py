@@ -6,7 +6,7 @@ import time
 from .affiliations import DISCLAIMER, Wikidata
 from .analysis import annotate_sources, article_result, extracted_article, normalize_name, summarize
 from .example import example_articles, example_draft, example_wikidata
-from .model import ModelClient, ModelError, prepare_articles
+from .model import MAX_ARTICLES, ModelClient, ModelError, prepare_articles
 from .report import build_report
 
 
@@ -54,6 +54,10 @@ def _apply_best_anchors(result, best):
             source["mentions"] = richer["mentions"]
 
 
+def _outlet_key(article):
+    return " ".join(article["outlet"].split()).casefold()
+
+
 def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, demo_delay=0):
     """Run prepared articles; send optional incremental events to the local web UI.
 
@@ -69,16 +73,37 @@ def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, de
         "disclaimer": DISCLAIMER,
     }
     results = []
+    by_outlet = {}
+    compact = len(articles) > MAX_ARTICLES
 
-    def send(event, *, snapshot=False, **fields):
-        if emit is not None:
+    def outlet_snapshot(key):
+        group = by_outlet[key]
+        outlet = {"key": key, "label": group[0]["outlet"], "article_count": len(group)}
+        if len(group) != len(results):
+            outlet["summary"] = summarize(group)
+        return outlet
+
+    def send(event, *, snapshot=False, updated_article=None, **fields):
+        if emit is None:
+            return
+        if snapshot:
+            fields["summary"] = summarize(results)
+        if updated_article is not None:
+            key = _outlet_key(updated_article)
             if snapshot:
-                fields["summary"] = summarize(results)
-            emit({"event": event, **fields})
+                fields["outlet"] = outlet_snapshot(key)
+            else:
+                fields["outlet_key"] = key
+        emit({"event": event, **fields})
+
+    def record_article(result):
+        results.append(result)
+        by_outlet.setdefault(_outlet_key(result), []).append(result)
+        send("article", snapshot=not compact, updated_article=result, article=result)
 
     send("start", snapshot=True, total=len(articles), **metadata)
-    for article in articles:
-        send("progress", stage="extracting", article_id=article["article_id"], title=article["title"])
+    for index, article in enumerate(articles, 1):
+        send("progress", stage="extracting", current=index, article_id=article["article_id"], title=article["title"])
         try:
             if demo_delay:
                 time.sleep(demo_delay)
@@ -86,32 +111,31 @@ def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, de
             result = extracted_article(article, draft)
         except ModelError as error:
             result = {**article_result(article), "status": "failed", "error": str(error)}
-            results.append(result)
-            send("article", snapshot=True, article=result)
+            record_article(result)
             if error.status in {401, 403, 404}:
                 for pending in articles[len(results):]:
                     failure = {**article_result(pending), "status": "failed", "error": "模型连接失败，未提交。"}
-                    results.append(failure)
-                    send("article", snapshot=True, article=failure)
+                    record_article(failure)
                 break
             continue
-        results.append(result)
-        send("article", snapshot=True, article=result)
+        record_article(result)
     best = best_anchors(results)
     cache = {}
-    for result in results:
+    for index, result in enumerate(results, 1):
         if result["status"] != "enriching":
             continue
-        send("progress", stage="enriching", article_id=result["id"], title=result["title"])
+        send("progress", stage="enriching", current=index, article_id=result["id"], title=result["title"])
         if demo_delay:
             time.sleep(demo_delay)
         _apply_best_anchors(result, best)
         for source in annotate_sources(result, wiki, cache):
-            send("source", snapshot=True, article_id=result["id"], source=source)
-        send("article", snapshot=True, article=result)
+            if not compact:
+                send("source", snapshot=True, updated_article=result, article_id=result["id"], source=source)
+        send("article", snapshot=not compact, updated_article=result, article=result)
     summary = summarize(results)
     report = build_report(results, summary, metadata)
-    send("done", summary=summary, report=report)
+    final_outlets = {"outlets": [outlet_snapshot(key) for key in by_outlet]} if compact and emit is not None else {}
+    send("done", summary=summary, report=report, **final_outlets)
     return report
 
 

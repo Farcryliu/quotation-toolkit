@@ -11,7 +11,8 @@ from quotation_toolkit.affiliations import DISCLAIMER, Wikidata, wikidata_health
 from quotation_toolkit.batch import SearchError, search_news
 from quotation_toolkit.example import example_articles
 from quotation_toolkit.fetch import FetchError, fetch_article
-from quotation_toolkit.model import ModelClient, ModelError, prepare_articles
+from quotation_toolkit.imports import InputError, import_articles
+from quotation_toolkit.model import MAX_WEB_ARTICLES, ModelClient, ModelError, prepare_articles
 from quotation_toolkit.pipeline import connect, run_batch
 
 
@@ -22,6 +23,7 @@ ASSETS = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
 MAX_BODY = 8 * 1024 * 1024
+MAX_BATCH_BODY = 64 * 1024 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -71,14 +73,14 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(404, {"error": "这个页面不存在。"})
 
-    def read_input(self):
+    def read_input(self, *, limit=MAX_BODY):
         if self.headers.get("Sec-Fetch-Site") == "cross-site":
             raise ValueError("请在本地演示页面提交请求。")
         if self.headers.get_content_type() != "application/json":
             raise ValueError("请求需要使用 JSON。")
         size = int(self.headers.get("Content-Length", "0"))
-        if not 0 < size <= MAX_BODY:
-            raise ValueError("本批文本为空，或超过 8 MB。")
+        if not 0 < size <= limit:
+            raise ValueError(f"本批文本为空，或超过 {limit // (1024 * 1024)} MB。")
         payload = json.loads(self.rfile.read(size))
         if not isinstance(payload, dict):
             raise ValueError("请求格式无效。")
@@ -97,6 +99,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/api/import":
+            try:
+                records = import_articles(self.read_input(limit=MAX_BATCH_BODY).get("files"))
+            except InputError as error:
+                self.reply(400, {"error_key": error.code, "error_params": error.details})
+                return
+            except (ValueError, UnicodeError) as error:
+                self.reply(400, {"error": str(error)})
+                return
+            self.reply(200, {"records": records})
+            return
         if path == "/api/fetch":
             try:
                 payload = self.read_input()
@@ -116,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": "这个接口不存在。"})
             return
         try:
-            payload = self.read_input()
+            payload = self.read_input(limit=MAX_BATCH_BODY if path == "/api/analyze" else MAX_BODY)
             demo = path == "/api/analyze" and payload.get("mode") == "demo"
             client = None if demo else self.get_client(payload)
             if path == "/api/check":
@@ -124,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if not demo and not client.model:
                 raise ValueError("请先连接 API 并选择模型。")
-            articles = prepare_articles(example_articles() if demo else payload.get("articles"))
+            articles = prepare_articles(example_articles() if demo else payload.get("articles"), limit=MAX_WEB_ARTICLES)
         except (json.JSONDecodeError, UnicodeError):
             self.reply(400, {"error": "请求内容无法解析。"})
             return

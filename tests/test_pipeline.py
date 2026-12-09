@@ -13,7 +13,7 @@ from quotation_toolkit.affiliations import WikiError, Wikidata, effective_on, ge
 from quotation_toolkit.analysis import annotate_sources, extracted_article, summarize
 from quotation_toolkit.evidence import article_sentences, quote_sentences
 from quotation_toolkit.example import EXAMPLES, day, entity, example_articles, example_draft, example_wikidata, membership, value
-from quotation_toolkit.model import ModelClient, ModelError, prepare_articles
+from quotation_toolkit.model import MAX_WEB_ARTICLES, ModelClient, ModelError, prepare_articles
 from quotation_toolkit.pipeline import run_batch
 
 
@@ -245,6 +245,58 @@ class ReportTests(unittest.TestCase):
             for line in quote["sentences"]:
                 self.assertEqual(line["text"], "".join(segment["text"] for segment in line["segments"]))
         self.assertNotIn("A001", json.dumps(report))
+
+    def test_outlet_updates_use_local_denominators_and_source_references(self):
+        data = example_articles()
+        for article, outlet in zip(data, ["Example News", "", "example  NEWS"]):
+            article["outlet"] = outlet
+        events = []
+        report = run_batch(prepare_articles(data), demo=True, emit=events.append)
+
+        updates = [event for event in events if "outlet" in event]
+        self.assertNotIn("summary", updates[0]["outlet"])
+        outlets = {event["outlet"]["key"]: event["outlet"] for event in updates}
+        self.assertEqual(set(outlets), {"example news", ""})
+        self.assertEqual((outlets["example news"]["label"], outlets["example news"]["article_count"]), ("Example News", 2))
+        self.assertEqual(outlets[""]["article_count"], 1)
+
+        known = outlets["example news"]["summary"]
+        missing = outlets[""]["summary"]
+        self.assertEqual((known["total_quotes"], known["tagged_quotes"]), (3, 2))
+        self.assertEqual((missing["total_quotes"], missing["tagged_quotes"]), (2, 1))
+        democratic = next(item for item in known["distribution"] if item["key"] == "democratic")
+        self.assertEqual((democratic["count"], democratic["tagged_share"], democratic["all_share"]), (1, 50.0, 33.3))
+        for summary, article_ids in ((known, {"A001", "A003"}), (missing, {"A002"})):
+            self.assertEqual({ref[0] for source in summary["sources"] for ref in source["quote_refs"]}, article_ids)
+        self.assertEqual(report["summary"]["total_quotes"], 5)
+
+    def test_large_batch_streams_progress_and_builds_final_outlet_results(self):
+        text = "A spokesperson said the project would begin."
+
+        class FixtureClient:
+            model = "fixture"
+
+            def extract(self, article):
+                return {"article_id": article["article_id"], "review": [],
+                        "entities": [{"id": "E1", "name": "UNKNOWN", "anchor": ["P1", "A spokesperson"]}],
+                        "quotes": [{"id": "Q1", "type": "indirect", "source": "E1",
+                                    "mention": ["P1", "A spokesperson"], "signals": [["P1", "said"]],
+                                    "content": [["P1", "the project would begin."]], "context": ["P1"]}]}
+
+        data = [{"text": text, "outlet": "Example News" if i % 2 else "Sample Daily"}
+                for i in range(MAX_WEB_ARTICLES)]
+        articles = prepare_articles(data, limit=MAX_WEB_ARTICLES)
+        events = []
+        report = run_batch(articles, FixtureClient(), wikidata=Wikidata(example_wikidata), emit=events.append)
+        progress = [(event["stage"], event["current"]) for event in events if event["event"] == "progress"]
+        self.assertIn(("extracting", 1000), progress)
+        self.assertIn(("enriching", 1000), progress)
+        self.assertEqual(sum("summary" in event for event in events), 2)
+        self.assertEqual(report["summary"]["total_quotes"], 1000)
+        self.assertEqual(report["quotations"][-1]["article_index"], 1000)
+        self.assertEqual([outlet["summary"]["total_quotes"] for outlet in events[-1]["outlets"]], [500, 500])
+        with self.assertRaises(ValueError):
+            prepare_articles(data)
 
     def test_batch_with_a_rejected_key_reports_submitted_and_skipped_articles(self):
         class RejectingClient:

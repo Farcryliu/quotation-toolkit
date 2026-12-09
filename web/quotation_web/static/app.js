@@ -2,11 +2,13 @@
 
 const $ = (id) => document.getElementById(id);
 const form = $("input-form");
+const articleTabs = [...$("article-tabs").querySelectorAll('[role="tab"]')];
 const keyInput = $("key");
 const baseInput = $("base-url");
 const modelInput = $("model");
 const manualInput = $("model-id");
 const maxArticles = 40;
+const maxUploadArticles = 1000;
 
 /* ---------------- i18n ---------------- */
 
@@ -22,11 +24,10 @@ const I18N = {
     "lang.toEnAria": "切换到英文",
     "lang.toZhAria": "切换到中文",
     "hero.title": "谁在新闻中发声？",
-    "hero.sub": "提取美国英文新闻中的引述，汇总信源和可查证的党籍。当前仅支持美国新闻。",
+    "hero.sub": "提取美国英文新闻中的引述，查看原文、信源和可查证的党籍。",
     "actions.demo": "运行离线样例",
     "actions.wikiCheck": "重测信源库",
     "actions.run": "提取引述",
-    "aria.inputPanel": "输入文本与模型连接",
     "aria.searchKeyword": "搜索关键词",
     "aria.newsLink": "新闻链接",
     "model.title": "模型连接",
@@ -78,24 +79,63 @@ const I18N = {
     "batch.count6": "6 条",
     "batch.count10": "10 条",
     "batch.count15": "15 条",
+    "batch.resultCount": "结果数量",
     "batch.selectAria": "选择 {title}",
     "batch.needsBrowser": "需在浏览器打开",
-    "batch.runChosen": "抓取并分析选中 {n} 篇",
-    "batch.runDefault": "抓取并分析选中文章",
+    "batch.runChosen": "添加选中的 {n} 篇",
+    "batch.runDefault": "添加选中文章",
     "batch.collapse": "收起列表",
     "batch.expand": "展开全部 {n} 条",
     "batch.emptyKeyword": "请先输入关键词。",
     "batch.searching": "正在检索美国新闻…",
-    "batch.found": "找到 {n} 条相关新闻（{engine}，按媒体重要性排序），勾选后抓取正文并分析。",
+    "batch.found": "找到 {n} 条相关新闻（{engine}，按媒体重要性排序）。",
     "batch.noResults": "没有找到相关新闻，换个关键词试试。",
-    "batch.fetchStart": "抓取正文 {index}/{total}…",
     "batch.fetchStatus": "抓取正文 {index}/{total} · {title}",
-    "batch.fetchDone": "已抓取 {n} 篇{failed}，开始分析…",
+    "batch.fetchDone": "已添加 {n} 篇{failed}，可在下面确认正文。",
     "batch.fetchFailedSuffix": "，{n} 篇失败",
     "batch.fetchFailed": "所选文章都没能抓取到正文，请换几篇试试。",
     "articles.title": "文章",
+    "articles.tabText": "文本",
+    "articles.tabFiles": "文件上传",
+    "articles.tabSearch": "搜索",
+    "articles.uploadNote": "上传文件后，点「提取引述」开始分析。",
+    "upload.ready": "上传成功 · {n} 篇待分析",
+    "upload.replace": "更换文件",
+    "upload.clear": "清除文件",
+    "upload.articleLimit": "每批最多可分析 {n} 篇文章。",
+    "upload.mixed": "上传 {files} 篇 · 文本区 {text} 篇",
+    "upload.queued": "已上传 {n} 篇待分析",
     "articles.sample": "填入示例",
-    "articles.import": "导入 .txt",
+    "articles.import": "导入文件",
+    "import.chooseFiles": "选择文章文件",
+    "import.close": "关闭",
+    "import.formatsLabel": "支持格式",
+    "import.requiredLabel": "必填字段",
+    "import.requiredFields": "CSV 和 JSON 必须用 text 提供正文。",
+    "import.optionalLabel": "可选字段",
+    "import.optionalFields": "title（标题）、outlet（媒体）、date（YYYY-MM-DD）。",
+    "import.paste": "批量粘贴",
+    "import.pasteLabel": "粘贴文本",
+    "import.pastePlaceholder": "粘贴一篇或多篇文章",
+    "import.splitHelp": "粘贴、TXT 和 Markdown 可用独占一行的 ---ARTICLE--- 分篇。每篇可用 # 标题 或 标题：… 指定标题。",
+    "import.preview": "预览文章",
+    "import.parsing": "正在读取并拆分文章…",
+    "import.ready": "已导入 {n} 篇，可在下面检查和编辑标题与正文。",
+    "import.empty": "请选择文件或粘贴正文。",
+    "import.invalid": "导入格式有误。",
+    "import.size": "本次导入最多 64 MB。",
+    "import.extension": "{name} 的文件格式不受支持。",
+    "import.noArticles": "{name} 中没有文章。",
+    "import.csvHeader": "{name} 需要带有 text 列的 CSV 表头，各列名须非空且唯一。",
+    "import.csvRow": "{name} 的第 {row} 条数据与表头的列数不一致。",
+    "import.csvSyntax": "{name} 第 {line} 行附近的 CSV 格式有误。",
+    "import.jsonSyntax": "{name} 不是有效的 JSON。",
+    "import.jsonRows": "{name} 需要包含一篇文章对象、文章数组或带 articles 数组的对象。",
+    "import.textRequired": "{name} 的第 {row} 篇须提供非空的正文 text。",
+    "import.fieldType": "{name} 的第 {row} 篇的 {field} 必须为字符串。",
+    "import.date": "{name} 的第 {row} 篇发布日期须符合 YYYY-MM-DD。",
+    "import.timestamp": "{name} 的第 {row} 篇的 published_at 须为 ISO 8601 时间。",
+    "import.textTooLong": "{name} 的第 {row} 篇正文超过 50,000 个字符。",
     "articles.urlPlaceholder": "粘贴新闻链接，自动抓取标题、媒体、日期和正文",
     "articles.fetch": "抓取",
     "articles.add": "＋ 添加文章",
@@ -107,7 +147,7 @@ const I18N = {
     "field.text": "英文正文",
     "article.number": "文章 {n}",
     "article.removeAria": "移除文章 {n}",
-    "article.placeholder": "在这里粘贴一篇英文新闻正文，或用上方的链接自动抓取",
+    "article.placeholder": "在这里粘贴一篇英文新闻的正文",
     "action.remove": "移除",
     "chars.count": "{n} 字符",
     "source.label": "来源：",
@@ -119,9 +159,9 @@ const I18N = {
     "tz.easternShort": "美东",
     "tz.beijingShort": "北京",
     "state.waiting": "等待分析",
-    "pending.title": "正在抓取并分析…",
+    "results.title": "分析结果",
+    "pending.title": "正在分析文章…",
     "pending.preparing": "准备中",
-    "pending.note": "正在逐篇抓取正文并调用模型提取引述，这段时间右半边不会有结果，请稍候；上方状态栏也会同步当前步骤。",
     "pending.loadingDemo": "正在加载离线样例…",
     "pending.submitting": "正在提交分析…",
     "pending.progress": "正在分析 {n} 篇文章…",
@@ -165,6 +205,7 @@ const I18N = {
     "sources.legendObject": "宾语",
     "sources.emptyInitial": "运行分析后显示信源和原文。",
     "sources.emptyReport": "本批引述尚无可显示的信源。",
+    "sources.emptyOutlet": "这个媒体范围内暂无可显示的信源。",
     "party.headingParts": "{people} · {quotes}",
     "party.peopleOne": "1 人",
     "party.peopleMany": "{n} 人",
@@ -183,6 +224,9 @@ const I18N = {
     "source.cueTitle": "原文依据：{cue}",
     "source.wikidataLink": "Wikidata 信源条目",
     "outlet.unknown": "未注明媒体",
+    "outlet.filter": "按媒体查看",
+    "outlet.all": "全部媒体",
+    "outlet.oneArticle": "1 篇文章",
     "quote.direct": "直接",
     "quote.indirect": "间接",
     "quote.mixed": "混合",
@@ -203,6 +247,9 @@ const I18N = {
     "download.csv": "CSV 数据表",
     "download.json": "JSON 数据",
     "download.html": "HTML 报告",
+    "download.enrichedHelp": "导入的原始字段及新增的分析列，一篇文章一行。",
+    "download.enrichedCsv": "增强版 CSV",
+    "download.enrichedJson": "增强版 JSON",
     "wiki.checking": "Wikidata 检测中",
     "wiki.available": "Wikidata 可用 · {ms} ms",
     "wiki.timeout": "Wikidata 超时",
@@ -216,9 +263,7 @@ const I18N = {
     "error.interrupted": "连接中断，页面保留已经返回的分析结果。",
     "error.reportStyles": "无法读取报告样式。",
     "error.tooMany": "每批最多 40 篇文章。",
-    "error.fileTooLarge": "文件过大，每篇最多 50,000 个字符。",
-    "error.cannotRead": "无法读取 {name}",
-    "error.emptyFile": "文件为空或超过 50,000 个字符。",
+    "error.cannotRead": "无法以 UTF-8 读取 {name}。",
     "status.confirmed": "已确认",
     "status.conflict": "范围冲突",
     "status.ambiguous": "同名待确认",
@@ -247,11 +292,10 @@ const I18N = {
     "lang.toEnAria": "Switch to English",
     "lang.toZhAria": "Switch to Chinese",
     "hero.title": "Who gets to speak in the news?",
-    "hero.sub": "Extract quotations from US English-language news, then map each source and any verifiable party affiliation. US news only for now.",
+    "hero.sub": "Extract quotations from US English-language news and review their sources and verifiable party affiliations.",
     "actions.demo": "Run offline sample",
     "actions.wikiCheck": "Recheck source directory",
     "actions.run": "Extract quotations",
-    "aria.inputPanel": "Input text and model connection",
     "aria.searchKeyword": "Search keyword",
     "aria.newsLink": "News link",
     "model.title": "Model connection",
@@ -303,24 +347,63 @@ const I18N = {
     "batch.count6": "6 results",
     "batch.count10": "10 results",
     "batch.count15": "15 results",
+    "batch.resultCount": "Number of results",
     "batch.selectAria": "Select {title}",
     "batch.needsBrowser": "Open in browser to read",
-    "batch.runChosen": "Fetch & analyze {n} selected",
-    "batch.runDefault": "Fetch & analyze selected articles",
+    "batch.runChosen": "Add selected ({n})",
+    "batch.runDefault": "Add selected articles",
     "batch.collapse": "Collapse list",
     "batch.expand": "Show all {n}",
     "batch.emptyKeyword": "Enter a keyword first.",
     "batch.searching": "Searching US news…",
-    "batch.found": "Found {n} related stories ({engine}), ranked by outlet importance. Select the ones to fetch and analyze.",
+    "batch.found": "Found {n} related stories ({engine}), ranked by outlet importance.",
     "batch.noResults": "No related stories found—try another keyword.",
-    "batch.fetchStart": "Fetching article {index}/{total}…",
     "batch.fetchStatus": "Fetching article {index}/{total} · {title}",
-    "batch.fetchDone": "Fetched {n}{failed}; starting analysis…",
+    "batch.fetchDone": "Added to the editor ({n}{failed}). Review the articles below.",
     "batch.fetchFailedSuffix": "; {n} failed",
     "batch.fetchFailed": "None of the selected articles could be fetched—try a few others.",
     "articles.title": "Articles",
+    "articles.tabText": "Text",
+    "articles.tabFiles": "Upload files",
+    "articles.tabSearch": "Search",
+    "articles.uploadNote": "Upload your files, then select Extract quotations.",
+    "upload.ready": "Upload complete · {n} ready for analysis",
+    "upload.replace": "Replace files",
+    "upload.clear": "Clear files",
+    "upload.articleLimit": "A batch can contain up to {n} articles.",
+    "upload.mixed": "From files {files} · From text editor {text}",
+    "upload.queued": "Ready from uploaded files ({n})",
     "articles.sample": "Fill with sample",
-    "articles.import": "Import .txt",
+    "articles.import": "Import files",
+    "import.chooseFiles": "Choose article files",
+    "import.close": "Close",
+    "import.formatsLabel": "Supported formats",
+    "import.requiredLabel": "Required",
+    "import.requiredFields": "For CSV and JSON, use text for the article body.",
+    "import.optionalLabel": "Optional",
+    "import.optionalFields": "title, outlet and date (YYYY-MM-DD)",
+    "import.paste": "Paste a batch",
+    "import.pasteLabel": "Pasted articles",
+    "import.pastePlaceholder": "Paste one or more articles",
+    "import.splitHelp": "In pasted text, TXT and Markdown, use ---ARTICLE--- on its own line to separate articles. Start with # Title or Title: … to set a title.",
+    "import.preview": "Preview articles",
+    "import.parsing": "Reading and splitting articles…",
+    "import.ready": "Import complete ({n}). Review the titles and text below.",
+    "import.empty": "Select files or paste article text.",
+    "import.invalid": "This import request is invalid.",
+    "import.size": "The import is limited to 64 MB.",
+    "import.extension": "The file format of {name} is unsupported.",
+    "import.noArticles": "No articles were found in {name}.",
+    "import.csvHeader": "{name} needs a CSV header with a text column and unique, nonempty column names.",
+    "import.csvRow": "Record {row} in {name} has a different number of fields from the header.",
+    "import.csvSyntax": "Invalid CSV near line {line} in {name}.",
+    "import.jsonSyntax": "{name} is not valid JSON.",
+    "import.jsonRows": "{name} needs an article object, an array of articles or an object with an articles array.",
+    "import.textRequired": "Article {row} in {name} needs nonempty text.",
+    "import.fieldType": "The {field} field of article {row} in {name} must be a string.",
+    "import.date": "The date of article {row} in {name} must use YYYY-MM-DD.",
+    "import.timestamp": "The published_at field of article {row} in {name} must use ISO 8601.",
+    "import.textTooLong": "Article {row} in {name} exceeds 50,000 characters.",
     "articles.urlPlaceholder": "Paste a news link to fetch the title, outlet, date and body automatically",
     "articles.fetch": "Fetch",
     "articles.add": "＋ Add article",
@@ -332,7 +415,7 @@ const I18N = {
     "field.text": "Article text",
     "article.number": "Article {n}",
     "article.removeAria": "Remove article {n}",
-    "article.placeholder": "Paste the English article body here, or use the link field above to fetch it automatically",
+    "article.placeholder": "Paste the body of an English news article",
     "action.remove": "Remove",
     "chars.count": "{n} characters",
     "source.label": "Source: ",
@@ -344,9 +427,9 @@ const I18N = {
     "tz.easternShort": "ET",
     "tz.beijingShort": "Beijing",
     "state.waiting": "Waiting to start",
-    "pending.title": "Fetching and analyzing…",
+    "results.title": "Analysis results",
+    "pending.title": "Analyzing articles…",
     "pending.preparing": "Preparing",
-    "pending.note": "Articles are being fetched one by one and sent to the model for quotation extraction. Results appear on the right when this finishes; the status line above tracks each step.",
     "pending.loadingDemo": "Loading the offline sample…",
     "pending.submitting": "Submitting for analysis…",
     "pending.progress": "Analyzing {n} articles…",
@@ -390,6 +473,7 @@ const I18N = {
     "sources.legendObject": "Object",
     "sources.emptyInitial": "Sources and source text appear after analysis.",
     "sources.emptyReport": "No sources to display for this batch.",
+    "sources.emptyOutlet": "No sources to display for this outlet.",
     "party.headingParts": "{people} · {quotes}",
     "party.peopleOne": "1 source",
     "party.peopleMany": "{n} sources",
@@ -408,6 +492,9 @@ const I18N = {
     "source.cueTitle": "Evidence: {cue}",
     "source.wikidataLink": "Wikidata entity",
     "outlet.unknown": "Unspecified outlet",
+    "outlet.filter": "View by outlet",
+    "outlet.all": "All outlets",
+    "outlet.oneArticle": "1 article",
     "quote.direct": "Direct",
     "quote.indirect": "Indirect",
     "quote.mixed": "Mixed",
@@ -428,6 +515,9 @@ const I18N = {
     "download.csv": "CSV table",
     "download.json": "JSON data",
     "download.html": "HTML report",
+    "download.enrichedHelp": "Original CSV/JSON columns with analysis added. One row per imported article.",
+    "download.enrichedCsv": "Enriched CSV",
+    "download.enrichedJson": "Enriched JSON",
     "wiki.checking": "Checking Wikidata",
     "wiki.available": "Wikidata available · {ms} ms",
     "wiki.timeout": "Wikidata timed out",
@@ -441,9 +531,7 @@ const I18N = {
     "error.interrupted": "Connection interrupted. Results already received remain on the page.",
     "error.reportStyles": "Could not load the report stylesheet.",
     "error.tooMany": "You can add up to 40 articles per batch.",
-    "error.fileTooLarge": "File too large—50,000 characters per article max.",
-    "error.cannotRead": "Could not read {name}",
-    "error.emptyFile": "The file is empty or exceeds 50,000 characters.",
+    "error.cannotRead": "Could not read {name} as UTF-8.",
     "status.confirmed": "Confirmed",
     "status.conflict": "Conflicting records",
     "status.ambiguous": "Ambiguous match",
@@ -495,7 +583,7 @@ function formatNum(value) {
 }
 
 const partyKeys = { democratic: "party.democratic", republican: "party.republican",
-  independent: "party.independent", other: "party.other", "": "party.none" };
+  independent: "party.independent", other: "party.other", unconfirmed: "party.none", "": "party.none" };
 const sectionKeys = { democratic: "party.democratic", republican: "party.republican",
   independent: "party.independent", other: "party.other", "": "party.none" };
 const roleKeys = { source: "role.source", cue: "role.cue", object: "role.object" };
@@ -523,7 +611,6 @@ const EN_SERVER_EXACT = [
   ["这个页面不存在。", "This page does not exist."],
   ["请在本地演示页面提交请求。", "Submit requests from the local demo page."],
   ["请求需要使用 JSON。", "Requests must use JSON."],
-  ["本批文本为空，或超过 8 MB。", "The batch is empty or exceeds 8 MB."],
   ["请求格式无效。", "Invalid request format."],
   ["请先粘贴新闻链接。", "Paste a news link first."],
   ["请求内容无法解析。", "The request body could not be parsed."],
@@ -531,7 +618,6 @@ const EN_SERVER_EXACT = [
   ["请先连接 API 并选择模型。", "Connect an API and choose a model first."],
   ["请粘贴有效的 API key。", "Paste a valid API key."],
   ["连接配置无效。", "Invalid connection configuration."],
-  ["请输入 1 至 40 篇文章。", "Enter between 1 and 40 articles."],
   ["请先调用 discover_models 查看可用模型，并传入明确的 model ID。",
     "Call discover_models first, then pass an explicit model ID."],
   ["请填写服务方给的 API 地址（Base URL）。", "Enter the API base URL from your provider."],
@@ -579,6 +665,8 @@ const EN_SERVER_EXACT = [
     "Not enough body text was found; this may not be an article page. Paste the body manually."]
 ];
 const EN_SERVER_PATTERNS = [
+  [/^本批文本为空，或超过 (\d+) MB。$/, (m) => `The batch is empty or exceeds ${m[1]} MB.`],
+  [/^请输入 1 至 (\d+) 篇文章。$/, (m) => `Enter between 1 and ${m[1]} articles.`],
   [/^无法解析域名：(.*)$/, (m) => `Could not resolve host: ${m[1]}`],
   [/^关键词不能超过 (\d+) 个字符。$/, (m) => `Keywords cannot exceed ${m[1]} characters.`],
   [/^网页返回 HTTP (\d+)。$/, (m) => `The page returned HTTP ${m[1]}.`],
@@ -619,17 +707,24 @@ const partyOrder = ["democratic", "republican", "independent", "other", ""];
 const sectionClasses = { democratic: "party-democratic", republican: "party-republican", independent: "party-independent",
   other: "party-other", "": "party-none" };
 const articles = new Map();
+const outletViews = new Map();
 const downloadButtons = [...document.querySelectorAll("[data-format]")];
+const maxImportBytes = 64 * 1024 * 1024;
+let uploadedRows = [];
 let availableModels = [];
 let verified = false;
 let busy = false;
 let checking = false;
 let fetching = false;
+let importing = false;
 let serverKey = false;
 let totalArticles = 0;
 let batchMode = "";
 let batchReport = null;
+let submittedRows = [];
+let enrichedRows = [];
 let lastSummary = null;
+let selectedOutlet = null;
 let lastChartSummary = null;
 let lastReportMeta = null;
 let disclaimerRaw = "";
@@ -760,6 +855,18 @@ function retranslateCards() {
   [...$("inputs").children].forEach((card, index) => translateCard(card, index));
 }
 
+function selectArticleTab(active, focus = false) {
+  for (const tab of articleTabs) {
+    const selected = tab === active;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !selected;
+  }
+  $("add").hidden = active.id !== "article-tab-text";
+  updateForm();
+  if (focus) active.focus();
+}
+
 function addArticle(article = {}) {
   if ($("inputs").children.length >= maxArticles) return;
   const card = el("article", null, "article-card");
@@ -779,8 +886,8 @@ function addArticle(article = {}) {
   outlet.maxLength = 160;
   const date = input("text", "date", article.date, t("field.datePlaceholder"));
   date.autocomplete = "off";
-  const fields = el("div", null, "two-fields");
-  fields.append(field(t("field.title"), title), field(t("field.outlet"), outlet));
+  const fields = el("div", null, "article-fields");
+  fields.append(field(t("field.title"), title), field(t("field.outlet"), outlet), field(t("field.date"), date));
   const note = el("p", null, "helper fetch-note");
   note.hidden = true;
   const text = el("textarea");
@@ -803,9 +910,29 @@ function addArticle(article = {}) {
     if (article.chars) parts.push(t("fetchNote.chars", { n: formatNum(article.chars) }));
     note.replaceChildren(...parts);
   }
-  card.append(heading, note, fields, field(t("field.date"), date), field(t("field.text"), text), counter);
+  card.append(heading, note, fields, field(t("field.text"), text), counter);
   $("inputs").append(card);
   updateForm();
+}
+
+function renderUploadState(textCount, inputLocked) {
+  const n = uploadedRows.length;
+  const hasUpload = n > 0;
+  const status = $("uploaded-status");
+  status.hidden = !hasUpload;
+  const message = t("upload.ready", { n: formatNum(n) });
+  if (status.textContent !== message) status.textContent = message;
+  $("open-import").textContent = t(hasUpload ? "upload.replace" : "articles.import");
+  $("clear-upload").hidden = !hasUpload;
+  $("clear-upload").disabled = inputLocked;
+
+  const summary = $("run-summary");
+  const overLimit = n + textCount > maxUploadArticles;
+  summary.hidden = !hasUpload || (!textCount && !$("article-files").hidden);
+  summary.classList.toggle("inline-error", overLimit);
+  if (overLimit) summary.textContent = t("upload.articleLimit", { n: formatNum(maxUploadArticles) });
+  else if (textCount) summary.textContent = t("upload.mixed", { files: formatNum(n), text: formatNum(textCount) });
+  else summary.textContent = t("upload.queued", { n: formatNum(n) });
 }
 
 function updateForm() {
@@ -816,18 +943,27 @@ function updateForm() {
     remove.hidden = cards.length <= 1;
     remove.setAttribute("aria-label", t("article.removeAria", { n: index + 1 }));
   });
-  const hasText = cards.some((card) => card.querySelector("textarea").value.trim());
+  const textCount = cards.filter((card) => card.querySelector("textarea").value.trim()).length;
+  const articleCount = textCount + uploadedRows.length;
   const keyReady = serverKey || Boolean(keyInput.value.trim());
+  const inputLocked = busy || fetching || importing;
   $("key-field").hidden = serverKey;
-  $("add").disabled = busy || cards.length >= maxArticles;
-  $("fetch-url").disabled = busy || fetching;
+  $("add").disabled = inputLocked || cards.length >= maxArticles;
+  $("fetch-url").disabled = inputLocked;
   const chosenBatch = $("batch-results").querySelectorAll("input:checked").length;
-  $("batch-search").disabled = busy || batchSearching;
-  $("batch-keyword").disabled = busy || batchSearching;
-  $("batch-count").disabled = busy || batchSearching;
-  $("batch-run").disabled = busy || fetching || !chosenBatch;
-  $("run").disabled = busy || checking || fetching || !verified || !hasText;
-  const connectionLocked = busy || checking || fetching;
+  const searchLocked = inputLocked || batchSearching;
+  $("batch-search").disabled = searchLocked;
+  $("batch-keyword").disabled = searchLocked;
+  $("batch-count").disabled = searchLocked;
+  $("batch-clear").disabled = searchLocked;
+  $("batch-toggle").disabled = searchLocked;
+  for (const box of $("batch-results").querySelectorAll("input")) {
+    box.disabled = searchLocked || batchItems[Number(box.dataset.index)]?.analyzable === false;
+  }
+  $("batch-run").disabled = inputLocked || batchSearching || !chosenBatch;
+  $("batch-run").textContent = chosenBatch ? t("batch.runChosen", { n: chosenBatch }) : t("batch.runDefault");
+  $("run").disabled = inputLocked || checking || !verified || !articleCount || articleCount > maxUploadArticles;
+  const connectionLocked = inputLocked || checking;
   baseInput.disabled = manualInput.disabled = modelInput.disabled = connectionLocked;
   keyInput.disabled = serverKey || connectionLocked;
   $("key-toggle").disabled = connectionLocked || serverKey || !keyInput.value;
@@ -837,10 +973,12 @@ function updateForm() {
   const manual = !$("manual-field").hidden;
   $("verify").textContent = checking ? t("model.connecting") : manual ? t("model.verify") : verified ? t("model.reconnect") : t("model.connect");
   $("verify").disabled = connectionLocked || !endpoint || !keyReady || (manual && !manualInput.value.trim());
-  $("demo").disabled = busy || checking;
-  $("sample").disabled = busy;
-  $("files").disabled = busy;
-  $("file-label").setAttribute("aria-disabled", String(busy));
+  $("demo").disabled = inputLocked || checking;
+  $("sample").disabled = inputLocked;
+  $("files").disabled = inputLocked;
+  $("open-import").disabled = inputLocked;
+  $("preview-paste").disabled = inputLocked || !$("paste-batch").value.trim();
+  renderUploadState(textCount, inputLocked);
 }
 
 let connectionView = { key: "", params: null, state: "", raw: "" };
@@ -848,6 +986,7 @@ let badgeView = { state: "", key: "state.waiting", params: null, raw: "" };
 let pendingView = { key: "pending.preparing", params: null };
 let batchStatusView = { key: "", params: null, cls: "", raw: "" };
 let fetchStatusView = { key: "", params: null, cls: "", raw: "" };
+let importStatusView = { key: "", params: null, cls: "", raw: "" };
 let formErrorView = { key: "", params: null, raw: "" };
 let wikiView = { state: "working", key: "wiki.checking", params: null, raw: "" };
 
@@ -1025,95 +1164,132 @@ async function verify() {
   }
 }
 
-async function importFiles(event) {
+function emptyArticleCard() {
+  const inputs = $("inputs");
+  const first = inputs.firstElementChild;
+  if (inputs.children.length !== 1 || first.dataset.url) return null;
+  return [...first.querySelectorAll("input, textarea")].some((field) => field.value.trim()) ? null : first;
+}
+
+function renderImportStatus() {
+  const { key, params, cls, raw } = importStatusView;
+  const modal = $("file-import").open;
+  const status = $(modal ? "file-import-status" : "import-status");
+  $(modal ? "import-status" : "file-import-status").textContent = "";
+  status.className = "helper fetch-status" + (cls ? ` ${cls}` : "");
+  status.textContent = key ? t(key, { ...params, name: params?.name || t("import.pasteLabel") }) : localizeServerMessage(raw);
+}
+
+function setImportStatus(key, params = null, cls = "", raw = "") {
+  importStatusView = { key, params, cls, raw };
+  renderImportStatus();
+}
+
+async function readUpload(file) {
+  try {
+    return { name: file.name, text: new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()) };
+  } catch {
+    throw new Error(t("error.cannotRead", { name: file.name }));
+  }
+}
+
+async function importInput(files, pastedText = "") {
+  if (busy || fetching || importing) return;
+  if (files?.length > maxUploadArticles) {
+    setImportStatus("upload.articleLimit", { n: formatNum(maxUploadArticles) }, "bad");
+    return;
+  }
+  if (files?.reduce((bytes, file) => bytes + file.size, 0) >= maxImportBytes) {
+    setImportStatus("import.size", null, "bad");
+    return;
+  }
+  importing = true;
+  setImportStatus("import.parsing");
+  updateForm();
+  try {
+    const sources = files ? await Promise.all(files.map(readUpload)) : [{ name: "", text: pastedText }];
+    if (files && !$("file-import").open) return;
+    const body = JSON.stringify({ files: sources });
+    if (new TextEncoder().encode(body).length > maxImportBytes) {
+      setImportStatus("import.size", null, "bad");
+      return;
+    }
+    const response = await fetch("/api/import", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body,
+    });
+    const data = await response.json();
+    if (files && !$("file-import").open) return;
+    if (!response.ok) {
+      setImportStatus(data.error_key || "", data.error_params, "bad", data.error || t("error.server"));
+      return;
+    }
+    if (files) {
+      uploadedRows = data.records;
+      $("file-import").close();
+      setImportStatus("");
+      return;
+    }
+    const placeholder = emptyArticleCard();
+    if ($("inputs").children.length - Number(Boolean(placeholder)) + data.records.length > maxArticles) {
+      setImportStatus("error.tooMany", null, "bad");
+      return;
+    }
+    placeholder?.remove();
+    for (const { article } of data.records) addArticle(article);
+    $("paste-batch").value = "";
+    $("paste-import").open = false;
+    setImportStatus("import.ready", { n: data.records.length }, "good");
+  } catch (error) {
+    if (!files || $("file-import").open) setImportStatus("", null, "bad", error.message);
+  } finally {
+    importing = false;
+    updateForm();
+  }
+}
+
+function importFiles(event) {
   const files = [...event.target.files];
   event.target.value = "";
-  setFormError();
-  for (const file of files) {
-    if ($("inputs").children.length >= maxArticles) {
-      setFormError("error.tooMany");
-      break;
-    }
-    if (file.size > 200000) {
-      setFormError("error.fileTooLarge");
-      continue;
-    }
-    let text;
-    try {
-      text = await file.text();
-    } catch {
-      setFormError("error.cannotRead", { name: file.name });
-      continue;
-    }
-    if (!text.trim() || text.length > 50000) {
-      setFormError("error.emptyFile");
-      continue;
-    }
-    if (busy) break;
-    const first = $("inputs").firstElementChild;
-    if ($("inputs").children.length === 1 && !first.querySelector("textarea").value.trim() &&
-        !first.querySelector("[name=title]").value && !first.querySelector("[name=date]").value &&
-        !first.querySelector("[name=outlet]").value) first.remove();
-    addArticle({ title: file.name.replace(/\.txt$/i, ""), text });
-  }
-  updateForm();
+  if (files.length) importInput(files);
 }
 
 async function fillSample() {
   try {
     const result = await fetchJSON("/api/example");
-    if (busy) return;
-    const first = $("inputs").firstElementChild;
-    if ($("inputs").children.length === 1 && !first.querySelector("textarea").value.trim() &&
-        !first.querySelector("[name=title]").value && !first.querySelector("[name=date]").value &&
-        !first.querySelector("[name=outlet]").value) first.remove();
+    if (busy || fetching || importing) return;
+    emptyArticleCard()?.remove();
     for (const article of result.articles.slice(0, maxArticles - $("inputs").children.length)) addArticle(article);
   } catch (error) {
     setFormError("", null, error.message);
   }
 }
 
-function setFetchNote(card, data) {
-  card.dataset.url = data.url || card.dataset.url || "";
-  card.dataset.chars = data.chars ? String(data.chars) : card.dataset.chars;
-  card.dataset.noteTitle = data.title || data.site || data.url || "";
-  translateNote(card);
+function addFetchedArticle(data, result) {
+  if (!data.text?.trim()) throw new Error(t("batch.fetchFailed"));
+  if ($("inputs").children.length >= maxArticles) throw new Error(t("error.tooMany"));
+  emptyArticleCard()?.remove();
+  addArticle({ title: data.title || result.title, outlet: data.outlet || result.outlet,
+    text: data.text.slice(0, 50000), date: data.published || result.date,
+    published_at: data.published_at || result.published_at, url: data.url || result.url, chars: data.chars });
 }
 
 async function importUrl() {
   const raw = $("article-url").value.trim();
-  if (!raw || fetching || busy) return;
+  if (!raw || fetching || busy || importing) return;
   fetching = true;
   setFetchStatus("fetch.fetching");
   updateForm();
   try {
     const data = await fetchJSON("/api/fetch", { url: raw });
-    let card = [...$("inputs").children].find((item) => !item.querySelector("textarea").value.trim());
-    if (!card) {
-      addArticle();
-      card = $("inputs").lastElementChild;
-    }
-    let text = data.text || "";
-    let cut = false;
-    if (text.length > 50000) {
-      text = text.slice(0, 50000);
-      cut = true;
-    }
-    card.querySelector("[name=title]").value = data.title || "";
-    card.querySelector("[name=outlet]").value = data.outlet || "";
-    card.querySelector("[name=date]").value = data.published || "";
-    const area = card.querySelector("textarea");
-    area.value = text;
-    area.dispatchEvent(new Event("input"));
-    card.dataset.publishedAt = data.published_at || "";
-    card.dataset.url = data.url || raw;
-    setFetchNote(card, data);
+    addFetchedArticle(data, { url: raw });
     $("article-url").value = "";
     let detail = t("fetch.done", { n: formatNum(data.chars || 0) });
     if (data.outlet) detail += " · " + data.outlet;
     if (data.published) detail += " · " + formatWhen(data.published, data.published_at);
-    if (cut) detail += " · " + t("fetch.truncated");
+    if (data.text.length > 50000) detail += " · " + t("fetch.truncated");
     setFetchStatus("", null, "good", detail);
+    setImportStatus("", null, "good", detail);
+    selectArticleTab($("article-tab-text"), true);
   } catch (error) {
     setFetchStatus("", null, "bad", error.message);
   } finally {
@@ -1125,14 +1301,15 @@ async function importUrl() {
 const batchItems = [];
 let batchSearching = false;
 
-function renderBatchResults() {
+function renderBatchResults(resetSelection = false) {
   const list = $("batch-results");
+  const selection = new Map(resetSelection ? [] : [...list.querySelectorAll("input")].map((box) => [Number(box.dataset.index), box.checked]));
   list.hidden = !batchItems.length;
   list.replaceChildren(...batchItems.map((item, index) => {
     const row = el("li", null, "batch-item");
     const check = el("input");
     check.type = "checkbox";
-    check.checked = item.analyzable !== false;
+    check.checked = item.analyzable !== false && (selection.get(index) ?? true);
     check.disabled = item.analyzable === false;
     check.dataset.index = String(index);
     check.setAttribute("aria-label", t("batch.selectAria", { title: item.title || item.url }));
@@ -1143,10 +1320,7 @@ function renderBatchResults() {
     row.append(check, body);
     return row;
   }));
-  const chosen = [...list.querySelectorAll("input:checked")].length;
   $("batch-run").hidden = !batchItems.length;
-  $("batch-run").disabled = busy || fetching || !chosen;
-  $("batch-run").textContent = chosen ? t("batch.runChosen", { n: chosen }) : t("batch.runDefault");
   const toggle = $("batch-toggle");
   toggle.hidden = !batchItems.length;
   const expanded = list.classList.contains("expanded");
@@ -1154,6 +1328,7 @@ function renderBatchResults() {
   toggle.setAttribute("aria-expanded", String(expanded));
   $("batch-clear").hidden = !batchItems.length;
   $("batch-hint").hidden = !batchItems.length;
+  updateForm();
 }
 
 async function searchBatch() {
@@ -1162,7 +1337,7 @@ async function searchBatch() {
     setBatchStatus("batch.emptyKeyword");
     return;
   }
-  if (batchSearching || busy) return;
+  if (batchSearching || busy || fetching || importing) return;
   batchSearching = true;
   updateForm();
   setBatchStatus("batch.searching");
@@ -1171,7 +1346,7 @@ async function searchBatch() {
     const data = await fetchJSON(`/api/news-search?keyword=${encodeURIComponent(keyword)}&limit=${limit}`);
     batchItems.splice(0, batchItems.length, ...data.items);
     $("batch-results").classList.remove("expanded");
-    renderBatchResults();
+    renderBatchResults(true);
     if (data.items.length) {
       const engine = data.source === "bing" ? "Bing" : data.source === "google" ? "Google" : "Bing + Google";
       setBatchStatus("batch.found", { n: data.items.length, engine }, "good");
@@ -1182,31 +1357,30 @@ async function searchBatch() {
     setBatchStatus("", null, "bad", error.message);
   } finally {
     batchSearching = false;
-    renderBatchResults();
     updateForm();
   }
 }
 
-async function runBatch() {
+async function importSearchResults() {
   const boxes = [...$("batch-results").querySelectorAll("input:checked")];
-  const picked = boxes.map((box) => batchItems[Number(box.dataset.index)]).filter(Boolean);
-  if (!picked.length || busy || fetching || !verified) return;
+  if (!boxes.length || busy || fetching || importing || batchSearching) return;
+  const available = maxArticles - $("inputs").children.length + Number(Boolean(emptyArticleCard()));
+  if (boxes.length > available) {
+    setBatchStatus("error.tooMany", null, "bad");
+    return;
+  }
   fetching = true;
   updateForm();
-  startPending("batch.fetchStart", { index: 1, total: picked.length });
   let ok = 0;
   let failed = 0;
-  for (const [index, item] of picked.entries()) {
-    const step = { index: index + 1, total: picked.length, title: item.outlet || item.title };
+  for (const [index, box] of boxes.entries()) {
+    const item = batchItems[Number(box.dataset.index)];
+    const step = { index: index + 1, total: boxes.length, title: item.outlet || item.title };
     setBatchStatus("batch.fetchStatus", step);
-    updatePending("batch.fetchStatus", step, (index + 1) / picked.length * 0.3);
     try {
       const data = await fetchJSON("/api/fetch", { url: item.url });
-      let text = data.text || "";
-      if (text.length > 50000) text = text.slice(0, 50000);
-      addArticle({ title: data.title || item.title, outlet: data.outlet || item.outlet,
-        text, date: data.published || item.date, published_at: data.published_at || item.published_at,
-        url: data.url || item.url, chars: data.chars });
+      addFetchedArticle(data, item);
+      box.checked = false;
       ok += 1;
     } catch {
       failed += 1;
@@ -1215,12 +1389,13 @@ async function runBatch() {
   fetching = false;
   updateForm();
   if (ok) {
-    setBatchStatus("batch.fetchDone", { n: ok, failed: failed ? t("batch.fetchFailedSuffix", { n: failed }) : "" }, "good");
+    const result = { n: ok, failed: failed ? t("batch.fetchFailedSuffix", { n: failed }) : "" };
+    setBatchStatus("batch.fetchDone", result, "good");
+    setImportStatus("batch.fetchDone", result, "good");
+    selectArticleTab($("article-tab-text"), true);
   } else {
     setBatchStatus("batch.fetchFailed", null, "bad");
   }
-  if (ok) run(false);
-  else stopPending();
 }
 
 let pendingTimer = 0;
@@ -1353,6 +1528,18 @@ function sourceEvidence(group, isOpen) {
   summary.append(caption);
   details.append(summary);
   const body = el("div", null, "source-body");
+  if (totalArticles <= maxArticles || isOpen) {
+    renderSourceBody(body, group);
+  } else {
+    details.addEventListener("toggle", () => {
+      if (details.open && !body.childElementCount) renderSourceBody(body, group);
+    });
+  }
+  details.append(body);
+  return details;
+}
+
+function renderSourceBody(body, group) {
   if (group.url) {
     const identity = link(t("source.wikidataLink"), group.url);
     identity.classList.add("identity-link");
@@ -1363,8 +1550,6 @@ function sourceEvidence(group, isOpen) {
     const quote = article?.quotes.find((item) => item.id === quoteId);
     if (quote) body.append(quoteCard(article, quote));
   }
-  details.append(body);
-  return details;
 }
 
 function renderSummary(data) {
@@ -1372,6 +1557,34 @@ function renderSummary(data) {
   $("quote-count").textContent = data.total_quotes;
   $("source-count").textContent = data.sources.length;
   $("coverage").textContent = percent(data.coverage);
+  renderBreakdowns(data);
+}
+
+function outletName(outlet) {
+  return outlet.label || t("outlet.unknown");
+}
+
+function renderOutletPicker() {
+  $("outlet-filter").hidden = !outletViews.size;
+  const picker = $("outlet-view");
+  const first = el("option", t("outlet.all"));
+  first.value = "";
+  const outlets = [...outletViews.values()].sort((left, right) => outletName(left).localeCompare(outletName(right), locale()));
+  picker.replaceChildren(first, ...outlets.map((outlet) => {
+    const option = el("option", outletName(outlet));
+    option.value = "outlet:" + outlet.key;
+    return option;
+  }));
+  picker.value = selectedOutlet === null ? "" : "outlet:" + selectedOutlet;
+}
+
+function renderBreakdowns(batch) {
+  const outlet = outletViews.get(selectedOutlet);
+  const data = outlet?.summary || batch;
+  const count = outlet?.article_count ?? articles.size;
+  const articleCount = count === 1 ? t("outlet.oneArticle") : t("source.articlesCount", { n: formatNum(count) });
+  const quoteCount = data.total_quotes === 1 ? t("party.quoteOne") : t("party.quoteMany", { n: formatNum(data.total_quotes) });
+  $("outlet-caption").textContent = [articleCount, quoteCount].join(" · ");
   $("distribution-base").textContent = t("dist.matched", { tagged: data.tagged_quotes, total: data.total_quotes });
   $("distribution").replaceChildren(...data.distribution.map((party) => {
     const row = el("tr");
@@ -1394,7 +1607,7 @@ function partyHeading(people, quotes) {
 function renderSources(groups) {
   const container = $("sources");
   if (!groups.length) {
-    container.replaceChildren(el("p", t("sources.emptyReport"), "empty"));
+    container.replaceChildren(el("p", t(selectedOutlet === null ? "sources.emptyReport" : "sources.emptyOutlet"), "empty"));
     return;
   }
   const sectionState = new Map([...container.querySelectorAll(".party-section")]
@@ -1402,7 +1615,7 @@ function renderSources(groups) {
   const current = [...container.querySelectorAll(".source-group")];
   const expanded = new Map(current.map((item) => [item.dataset.sourceKey, item.open]));
   const matchingOpen = groups.some((group) => expanded.get(group.key));
-  const defaultOpenKey = matchingOpen ? null : groups[0].key;
+  const defaultOpenKey = matchingOpen || totalArticles > maxArticles ? null : groups[0].key;
   const buckets = new Map(partyOrder.map((key) => [key, []]));
   for (const group of groups) {
     const key = Object.hasOwn(sectionKeys, group.category || "") ? (group.category || "") : "";
@@ -1546,7 +1759,7 @@ function renderChart(summary) {
 }
 
 function renderIssues() {
-  const failures = [...articles.values()].filter((article) => article.error);
+  const failures = [...articles.values()].filter((article) => article.error && (selectedOutlet === null || selectedOutlet === article.outletKey));
   $("batch-issues").hidden = !failures.length;
   $("batch-issues").replaceChildren(...failures.map((article) =>
     el("li", [article.outlet, article.title, localizeServerMessage(article.error)].filter(Boolean).join(" · "))));
@@ -1554,9 +1767,19 @@ function renderIssues() {
 
 function handle(message) {
   if (message.summary) lastSummary = message.summary;
+  if (message.outlet) {
+    const outlet = message.outlet;
+    const isNew = !outletViews.has(outlet.key);
+    outletViews.set(outlet.key, { ...outlet, summary: outlet.summary || message.summary });
+    if (isNew) renderOutletPicker();
+  }
   if (message.event === "start") {
     articles.clear();
+    outletViews.clear();
+    selectedOutlet = null;
+    renderOutletPicker();
     batchReport = null;
+    enrichedRows = [];
     batchMode = message.mode;
     totalArticles = message.total;
     $("chart-panel").hidden = true;
@@ -1568,30 +1791,40 @@ function handle(message) {
     renderReportMeta();
     renderIssues();
     renderSummary(message.summary);
-    updatePending("pending.progress", { n: message.total }, 0.35);
+    updatePending("pending.progress", { n: message.total }, 0.1);
   } else if (message.event === "progress") {
-    const phaseKey = message.stage === "extracting" ? "progress.extracting" :
+    const extracting = message.stage === "extracting";
+    const phaseKey = extracting ? "progress.extracting" :
       (batchMode === "demo" ? "progress.demoAffiliations" : "progress.wikidata");
-    const phase = t(phaseKey);
+    const fraction = (message.current - 1) / Math.max(1, totalArticles);
+    const step = extracting ? 0.1 + 0.45 * fraction : 0.55 + 0.4 * fraction;
+    const phase = `${t(phaseKey)} ${formatNum(message.current)} / ${formatNum(totalArticles)}`;
     if (message.title) {
       const args = { phase, title: message.title };
       setBadge("running", "status.withTitle", args);
-      updatePending("status.withTitle", args, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+      updatePending("status.withTitle", args, step);
     } else {
       setBadge("running", phaseKey);
-      updatePending(phaseKey, null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+      updatePending(phaseKey, null, step);
     }
   } else if (message.event === "article") {
-    articles.set(message.article.id, message.article);
-    renderIssues();
-    renderSummary(message.summary);
-    updatePending(null, null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
+    articles.set(message.article.id, { ...message.article, outletKey: message.outlet?.key ?? message.outlet_key });
+    if (message.summary) {
+      renderIssues();
+      renderSummary(message.summary);
+    }
   } else if (message.event === "source") {
     const article = articles.get(message.article_id);
     article.sources[message.source.id] = message.source;
     renderSummary(message.summary);
   } else if (message.event === "done") {
+    for (const outlet of message.outlets || []) {
+      outletViews.set(outlet.key, { ...outlet, summary: outlet.summary || message.summary });
+    }
+    renderOutletPicker();
     batchReport = message.report;
+    enrichedRows = buildEnrichedRows(submittedRows, batchReport);
+    renderIssues();
     renderSummary(message.summary);
     renderChart(message.summary);
     const failed = message.summary.failed;
@@ -1613,8 +1846,12 @@ async function readEvents(response) {
   for (;;) {
     const result = await reader.read();
     if (result.done) break;
-    buffer += result.value;
-    const lines = buffer.split("\n");
+    const lines = result.value.split("\n");
+    if (lines.length === 1) {
+      buffer += lines[0];
+      continue;
+    }
+    lines[0] = buffer + lines[0];
     buffer = lines.pop();
     for (const line of lines) {
       if (!line) continue;
@@ -1627,14 +1864,19 @@ async function readEvents(response) {
 }
 
 async function run(demo) {
-  if (busy || (!demo && !verified)) return;
-  const items = [...$("inputs").children].map((card) => ({
+  if (busy || fetching || importing || $("file-import").open || (!demo && !verified)) return;
+  const cards = [...$("inputs").children].filter((card) => card.querySelector("textarea").value.trim());
+  const entered = cards.map((card) => ({
     title: card.querySelector("[name=title]").value,
     outlet: card.querySelector("[name=outlet]").value,
     text: card.querySelector("textarea").value,
     date: card.querySelector("[name=date]").value,
     published_at: card.dataset.publishedAt || "",
-  })).filter((item) => item.text.trim());
+  }));
+  const items = [...uploadedRows.map((row) => row.article), ...entered];
+  if (!demo && (!items.length || items.length > maxUploadArticles)) return;
+  submittedRows = demo ? [] : uploadedRows.map((row, index) => ({ index: index + 1, original: row.original }))
+    .filter((row) => row.original);
   const payload = demo ? { mode: "demo" } : { mode: "live", ...connectionPayload(selectedModel()), articles: items };
   const limit = Number($("max-tokens").value);
   if (!demo && limit >= 256 && limit <= 8192) payload.max_tokens = Math.round(limit);
@@ -1643,6 +1885,10 @@ async function run(demo) {
   setBusy(true);
   if ($("pending-panel").hidden) startPending(demo ? "pending.loadingDemo" : "pending.submitting");
   setBadge("running", "badge.submitting");
+  $("results-title").focus({ preventScroll: true });
+  $("analysis-results").scrollIntoView({
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
   try {
     const response = await fetch("/api/analyze", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -1659,8 +1905,11 @@ async function run(demo) {
 
 function setDownloads(enabled) {
   downloadsEnabled = enabled;
+  $("row-downloads").hidden = !enabled || !enrichedRows.length;
   for (const button of downloadButtons) {
-    button.disabled = !enabled || (button.dataset.format !== "html" && !batchReport);
+    const format = button.dataset.format;
+    button.disabled = !enabled || (format !== "html" && !batchReport)
+      || (format.startsWith("enriched-") && !enrichedRows.length);
   }
   const count = [...articles.values()].reduce((total, article) => total + article.quotes.length, 0);
   let message;
@@ -1690,6 +1939,39 @@ function exportCsv(report) {
   return "\uFEFF" + [columns.join(","), ...rows].join("\r\n") + "\r\n";
 }
 
+function buildEnrichedRows(imports, report) {
+  if (!imports.length) return [];
+  const inputFields = new Set(imports.flatMap(({ original }) => Object.keys(original)));
+  const resultFields = ["status", "quotation_count", "alignment_issues", "sources", "quotations", "error"];
+  let prefix = "newsquote_";
+  for (let attempt = 2; resultFields.some((field) => inputFields.has(prefix + field)); attempt++) {
+    prefix = `newsquote_${attempt}_`;
+  }
+  const metadata = new Map(report.articles.map((article) => [article.article_index, article]));
+  const byArticle = new Map();
+  for (const quote of report.quotations) {
+    if (!byArticle.has(quote.article_index)) byArticle.set(quote.article_index, []);
+    byArticle.get(quote.article_index).push(quote);
+  }
+  return imports.map(({ index, original }) => {
+    const article = metadata.get(index);
+    const quotations = byArticle.get(index) || [];
+    const sources = [...new Set(quotations.map((quote) => quote.source_name).filter(Boolean))];
+    return { ...original, [prefix + "status"]: article.status,
+      [prefix + "quotation_count"]: article.quotation_count, [prefix + "alignment_issues"]: article.alignment_issues,
+      [prefix + "sources"]: sources, [prefix + "quotations"]: quotations, [prefix + "error"]: article.error };
+  });
+}
+
+function exportEnrichedCsv(rows) {
+  const columns = [...new Set(rows.flatMap(Object.keys))];
+  const data = rows.map((row) => columns.map((key) => {
+    const value = Object.hasOwn(row, key) ? row[key] : "";
+    return csvCell(value !== null && typeof value === "object" ? JSON.stringify(value) : value);
+  }).join(","));
+  return "\uFEFF" + [columns.map(csvCell).join(","), ...data].join("\r\n") + "\r\n";
+}
+
 function saveFile(text, name, type) {
   const url = URL.createObjectURL(new Blob([text], {type}));
   const anchor = el("a");
@@ -1701,6 +1983,14 @@ function saveFile(text, name, type) {
 
 async function download(format) {
   try {
+    if (format === "enriched-csv") {
+      saveFile(exportEnrichedCsv(enrichedRows), "newsquote-articles.csv", "text/csv;charset=utf-8");
+      return;
+    }
+    if (format === "enriched-json") {
+      saveFile(JSON.stringify(enrichedRows, null, 2) + "\n", "newsquote-articles.json", "application/json;charset=utf-8");
+      return;
+    }
     if (format === "csv") {
       saveFile(exportCsv(batchReport), "quotation-data.csv", "text/csv;charset=utf-8");
       return;
@@ -1715,7 +2005,21 @@ async function download(format) {
     const styles = await response.text();
     const copy = $("report").cloneNode(true);
     copy.querySelector(".report-header").hidden = false;
-    for (const item of copy.querySelectorAll("[data-source-key]")) item.removeAttribute("data-source-key");
+    const outletFilter = copy.querySelector("#outlet-filter");
+    if (!outletFilter.hidden) {
+      const caption = outletFilter.querySelector("#outlet-caption");
+      const outlet = outletViews.get(selectedOutlet);
+      caption.prepend(document.createTextNode((outlet ? outletName(outlet) : t("outlet.all")) + " · "));
+      outletFilter.replaceChildren(caption);
+    }
+    const currentSummary = outletViews.get(selectedOutlet)?.summary || lastSummary;
+    const sources = new Map((currentSummary?.sources || []).map((source) => [source.key, source]));
+    for (const item of copy.querySelectorAll("[data-source-key]")) {
+      const body = item.querySelector(".source-body");
+      const source = sources.get(item.dataset.sourceKey);
+      if (source && !body.childElementCount) renderSourceBody(body, source);
+      item.removeAttribute("data-source-key");
+    }
     const html = '<!doctype html><html lang="' + (lang === "en" ? "en" : "zh-CN") + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">' +
       "<title>" + t("report.title") + "</title><style>" + styles + '</style></head><body class="export">' +
@@ -1761,6 +2065,7 @@ function applyLang(next) {
   toggle.setAttribute("aria-label", t(lang === "en" ? "lang.toZhAria" : "lang.toEnAria"));
   toggle.title = t(lang === "en" ? "lang.toZh" : "lang.toEn");
   retranslateCards();
+  renderOutletPicker();
   if (lastSummary) {
     renderSummary(lastSummary);
     if (lastChartSummary) renderChart(lastChartSummary);
@@ -1776,6 +2081,7 @@ function applyLang(next) {
   renderPendingStep();
   renderBatchStatus();
   renderFetchStatus();
+  renderImportStatus();
   renderFormError();
   renderWiki();
   renderReportMeta();
@@ -1823,6 +2129,12 @@ $("timezone").addEventListener("change", () => {
   if (lastSummary && articles.size) renderSummary(lastSummary);
   if (batchItems.length) renderBatchResults();
 });
+$("outlet-view").addEventListener("change", (event) => {
+  const value = event.target.value;
+  selectedOutlet = value ? value.slice("outlet:".length) : null;
+  if (lastSummary) renderBreakdowns(lastSummary);
+  renderIssues();
+});
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !$("run").disabled) {
     event.preventDefault();
@@ -1830,10 +2142,35 @@ document.addEventListener("keydown", (event) => {
   }
 });
 $("files").addEventListener("change", importFiles);
+$("open-import").addEventListener("click", () => {
+  setImportStatus("");
+  $("file-import").showModal();
+});
+$("close-import").addEventListener("click", () => {
+  setImportStatus("");
+  $("file-import").close();
+});
+$("clear-upload").addEventListener("click", () => {
+  uploadedRows = [];
+  updateForm();
+  $("open-import").focus();
+});
+$("file-import").addEventListener("cancel", () => setImportStatus(""));
+$("preview-paste").addEventListener("click", () => importInput(null, $("paste-batch").value));
+for (const tab of articleTabs) tab.addEventListener("click", () => selectArticleTab(tab));
+$("article-tabs").addEventListener("keydown", (event) => {
+  const index = articleTabs.indexOf(event.target);
+  if (index < 0) return;
+  const count = articleTabs.length;
+  const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 };
+  if (!Object.hasOwn(next, event.key)) return;
+  event.preventDefault();
+  selectArticleTab(articleTabs[next[event.key]], true);
+});
 $("sample").addEventListener("click", fillSample);
 $("batch-search").addEventListener("click", searchBatch);
-$("batch-run").addEventListener("click", runBatch);
-$("batch-results").addEventListener("change", renderBatchResults);
+$("batch-run").addEventListener("click", importSearchResults);
+$("batch-results").addEventListener("change", updateForm);
 $("batch-toggle").addEventListener("click", () => {
   $("batch-results").classList.toggle("expanded");
   renderBatchResults();

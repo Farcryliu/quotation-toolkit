@@ -14,9 +14,53 @@
    docker compose up --build
    ```
 
-4. 打开 [http://localhost:8080](http://localhost:8080)，点击「运行离线样例」查看效果。处理自己的文章时，在网页里填入模型服务提供的 API 地址和 API Key，连接模型后粘贴正文。
+4. 打开 [http://localhost:8080](http://localhost:8080)，点击「运行离线样例」查看效果。处理自己的文章时，导入文件或粘贴正文，再连接模型并开始分析。
 
 使用完毕，在启动服务的终端按 `Ctrl+C` 停止。下次在同一文件夹运行 `docker compose up` 即可。
+
+## 网页输入和导出
+
+在页面上方左侧连接模型，右侧通过「文本」「文件上传」「搜索」添加文章。上传文件后，页面显示待分析数量，可以更换或清除文件。搜索结果进入「文本」页供编辑。点击「提取引述」后，页面会移到下方的分析进度和结果。
+
+点击「导入文件」即可打开文件选择框，并查看支持格式和字段。**只有正文 `text` 必填。** `title`（标题）、`outlet`（媒体或出处）、`date`（发布日期，`YYYY-MM-DD`）可选。网页每批最多 1,000 篇，每篇正文最多 50,000 字符。上传使用 UTF-8，单次导入或分析请求上限 64 MB。文本页可编辑最多 40 篇，文件则直接加入待分析批次。页脚会提示文件与文本区合并后的文章范围。只有点击「提取引述」后，系统才向模型发送正文。
+
+| 输入 | 如何准备 |
+| --- | --- |
+| CSV | 第一行是列名，必须有 `text` 列。一行数据是一篇，可保留 `story_id` 等附加列。正文中的逗号、双引号和换行按 CSV 规则转义。 |
+| JSON | 接受文章对象数组、`{"articles":[...]}` 或单个文章对象。字段与 CSV 相同。附加数据可以是对象或数组，需精确保存的长编号请用字符串。 |
+| TXT / Markdown | 一份文件默认一篇。需要在一个文件里放多篇时，在文章之间加一行 `---ARTICLE---`。 |
+| 复制粘贴 | 单篇可以直接填文章卡片。多篇用「批量粘贴」并沿用 TXT 和 Markdown 的分篇规则。 |
+
+CSV 示例：
+
+```csv
+text,title,outlet,date,story_id
+"The mayor said, ""The station will reopen in June.""",Station reopening,Example News,2026-12-09,001
+```
+
+JSON 示例：
+
+```json
+[
+  {"text": "The mayor said the station would reopen in June.", "title": "Station reopening", "story_id": "001"}
+]
+```
+
+TXT、Markdown 和批量粘贴优先使用每篇第一行的 `# 标题` 或 `Title: …`（也支持 `标题：…`）。如果没有显式标记，程序根据首行独立成段、最多 160 字符、结尾没有句末标点这几个条件推测标题。其余情况用文件名作为标题并保留整段正文，粘贴时标题留空。批量粘贴可以在文章卡片上预览和调整。例如：
+
+```text
+# Station reopening
+The mayor said the station would reopen in June.
+
+---ARTICLE---
+
+Title: Hospital expansion
+The hospital reported that a new wing would open next year.
+```
+
+**增强版 CSV / JSON** 按导入记录导出，一篇一行或一个对象。保留上传时的字段和值，新增 `newsquote_status`、`newsquote_quotation_count`、`newsquote_alignment_issues`、`newsquote_sources`、`newsquote_quotations`、`newsquote_error`。有同名列时使用下一组可用前缀，例如 `newsquote_2_`。引述和信源列表在 JSON 中是数组，在 CSV 中是同一个单元格内的 JSON。常规报告仍可下载逐条引述 CSV、标准 JSON 或 HTML。
+
+结果区的「按媒体查看」控制党派分布和信源汇总。选中媒体后，两种党派占比以该媒体的对应引述数为分母，信源展开后显示该媒体的引述。空 `outlet` 归入「未注明媒体」，只差大小写或空格的名称视为同一媒体。页首指标、批量对比图、CSV 和 JSON 展示或导出整批结果。HTML 保存页面当前的媒体视图。
 
 ## 1. Python 包与进阶配置
 
@@ -72,7 +116,7 @@ docker compose up --build -d
 
 后台服务可用 `docker compose stop` 停止。
 
-打开 [http://localhost:8080](http://localhost:8080)。在线分析时粘贴同一服务提供的 **API 地址** 和 **API Key**，再点「连接模型」。接口须兼容 OpenAI Chat Completions，可粘贴 Base URL 或完整的 `/chat/completions` 地址。连接后页面列出可用模型。接口未返回列表时，填写服务方给的模型 ID 再验证。随后可粘贴正文或批量导入 `.txt` 文件，结果页提供 CSV、JSON 和 HTML 下载。「运行离线样例」可直接展示整套流程。
+打开 [http://localhost:8080](http://localhost:8080)。在线分析时粘贴同一服务提供的 **API 地址** 和 **API Key**，再点「连接模型」。接口须兼容 OpenAI Chat Completions，可粘贴 Base URL 或完整的 `/chat/completions` 地址。连接后页面列出可用模型。接口未返回列表时，填写服务方给的模型 ID 再验证。可通过上面的输入方式准备文章，或用「运行离线样例」浏览结果。
 
 连接支持 HTTPS、本机 HTTP 与私有 IPv4 地址上的 HTTP（`10/8`、`172.16/12`、`192.168/16`）。使用内网 HTTP 时，运行 Docker 的电脑和容器需要能访问该内网，模型请求以未加密的 HTTP 发送。
 
@@ -106,7 +150,7 @@ Compose 默认将服务绑定到本机端口 8080。可用 `QUOTATION_PORT=8081 
          → 汇总 → 版本化 JSON
 ```
 
-每批接受 1–40 篇，每篇正文上限 50,000 个字符。输入对象的必填字段是 `text`，可选字段是 `title`、`outlet`、`date`。日期填写 `YYYY-MM-DD`。空行划分段落，在请求中添加 `[P1]`、`[P2]` 等编号。系统消息使用修订后的 [v4.1 英文 prompt](src/quotation_toolkit/data/quotation_extraction_v4_1_model_en.md)。模型的用户消息包含内部文章 ID 和带段落编号的正文，标题、媒体与日期留给程序做展示和后续查询。
+Python 包每批接受 1–40 篇，网页每批接受 1–1,000 篇，每篇正文均以上限 50,000 字符处理。输入对象的必填字段是 `text`，可选字段是 `title`、`outlet`、`date`。日期填写 `YYYY-MM-DD`。空行划分段落，在请求中添加 `[P1]`、`[P2]` 等编号。系统消息使用修订后的 [v4.1 英文 prompt](src/quotation_toolkit/data/quotation_extraction_v4_1_model_en.md)。模型的用户消息包含内部文章 ID 和带段落编号的正文，标题、媒体与日期留给程序做展示和后续查询。
 
 v4.1 对同一归因链只提取最外层，内层引述保留在引述内容中。文章并列转述的独立发言分别提取。`according to` 归因给人物、媒体或文件时，整个短语写入 `signals`。新版报告用 `rule_version: "quotation_extraction_v4_1"` 标识该规则。
 
@@ -138,7 +182,7 @@ Gemma 默认尝试 `json_schema`。接口明确拒绝该约束时，自动尝试
 3. **查询时间对应的党籍。** 程序以文章发布日期匹配 `P102` 和 `P580 / P582 / P585` 时间限定符。时间证据不足时标为 `undated`，记录冲突时标为 `conflict`。仅 `confirmed` 进入已确认党籍分布。信源按 Wikidata QID 跨篇合并，未确认身份的信源按文章保留。Wikidata 超时会重试一次，失败不会删掉引述。
 4. **生成报告。** `report.py` 由同一份对齐结果生成逐篇状态、逐条引述和聚合表，并给 Python 调用与网页 JSON 下载使用。
 
-正式格式是 [report.schema.json](src/quotation_toolkit/data/report.schema.json)（JSON Schema Draft 2020-12），完整输出示例是 [demo-report.json](examples/demo-report.json)。当前 `schema_version` 为 `1.0.0`，`rule_version` 为 `quotation_extraction_v4`，`model_output_format` 为 `quote_compact_v1`。三者分别标记导出格式、提取规则和模型内部结构。
+正式格式是 [report.schema.json](src/quotation_toolkit/data/report.schema.json)（JSON Schema Draft 2020-12），完整输出示例是 [demo-report.json](examples/demo-report.json)。当前 `schema_version` 为 `1.0.0`，`rule_version` 为 `quotation_extraction_v4_1`，`model_output_format` 为 `quote_compact_v1`。三者分别标记导出格式、提取规则和模型内部结构。
 
 | JSON 位置 | 字段和含义 |
 | --- | --- |
@@ -161,6 +205,10 @@ Gemma 默认尝试 `json_schema`。接口明确拒绝该约束时，自动尝试
 
 网页前端在 [web/quotation_web/static/app.js](web/quotation_web/static/app.js)。`POST /api/check` 通过 `base_url` 和 `key` 请求模型列表。手动验证时还会提交 `model`。用户开始分析后，`POST /api/analyze` 以 NDJSON 逐行返回事件。流中的中间数据服务于实时展示，只有 `done.report` 是上节定义的正式导出 JSON。
 
+`POST /api/import` 在本地解析 `{ "files": [{ "name": "articles.csv", "text": "…" }] }`。空文件名表示批量粘贴。它返回规范化的文章字段，以及 CSV/JSON 对应的原始数据。浏览器把上传结果加入待分析批次，按提交顺序与 `done.report` 的 `article_index` 对应，在下载增强版时合并字段。附加列用于导出，模型只接收分析所需的文章内容。
+
+超过 40 篇的批次逐篇更新进度，在完成后生成整批统计和媒体筛选结果。信源原文在展开时加载，HTML 下载包含所选视图的完整引述。
+
 | NDJSON 字段 | 网页用途 |
 | --- | --- |
 | `start.total / mode / model / generated_at / disclaimer` | 设置批次文章数、模式提示、模型和报告说明，清空上批结果 |
@@ -168,6 +216,7 @@ Gemma 默认尝试 `json_schema`。接口明确拒绝该约束时，自动尝试
 | `article.article.id / title / outlet / date / status / error` | 保存文章结果、显示媒体与日期、呈现文章失败 |
 | `article.article.quotes[] / sources{}` | 通过 `quote.source` 关联信源并为信源卡片定位各条引述 |
 | `source.article_id / source.id / source.affiliation` | 单个信源查完即刷新已缓存文章中的身份与党籍 |
+| `article.outlet / source.outlet / done.outlets` | 常规批次随事件更新媒体结果，单一媒体时复用批次 `summary`。超过 40 篇时在 `done.outlets` 中返回媒体汇总 |
 | `summary.sources[].quote_refs` | 将信源汇总指向每篇的内部引述记录。跨篇合并由 Python 完成，浏览器按引用展开原文 |
 | `quotes[].sentences[].segments[]` | 逐片段渲染原文。绿色为信息源，黄色为引述动词，蓝色为宾语。缺失或冲突的定位不会生成假的高亮 |
 | `article.article.sources[source_id].affiliation` | 显示党名、查询状态、Wikidata 条目、党籍记录及证据链接。`sources` 是以信源 ID 为键的对象 |

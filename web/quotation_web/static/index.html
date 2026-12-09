@@ -16,197 +16,261 @@
     </div>
   </header>
   <main class="wrap">
-    <section class="hero">
-      <div>
-        <h1 data-i18n="hero.title">Who gets to speak in the news?</h1>
-        <p data-i18n="hero.sub">Extract quotations from US English-language news, then map each source and any verifiable party affiliation. US news only for now.</p>
-      </div>
-      <div class="hero-actions">
-        <button class="button secondary" id="demo" type="button" data-i18n="actions.demo">Run offline sample</button>
-        <span class="connection-badge" id="wiki-health" data-state="working" role="status" aria-live="polite">Checking Wikidata</span>
-        <button class="button ghost" id="wiki-check" type="button" data-i18n="actions.wikiCheck">Recheck source directory</button>
-      </div>
-    </section>
-    <div class="workspace">
-      <aside class="panel input-panel" aria-label="Input text and model connection" data-i18n-aria="aria.inputPanel">
-        <form id="input-form">
-          <section class="input-section model-connection" aria-labelledby="connection-title">
-            <div class="connection-heading">
-              <h2 id="connection-title" data-i18n="model.title">Model connection</h2>
-              <span class="connection-badge" id="connection-status">Not connected</span>
+    <div class="setup-stage">
+      <section class="hero">
+        <div>
+          <h1 data-i18n="hero.title">Who gets to speak in the news?</h1>
+          <p data-i18n="hero.sub">Extract quotations from US English-language news and review their sources and verifiable party affiliations.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="button secondary" id="demo" type="button" data-i18n="actions.demo">Run offline sample</button>
+          <span class="connection-badge" id="wiki-health" data-state="working" role="status" aria-live="polite">Checking Wikidata</span>
+          <button class="button ghost" id="wiki-check" type="button" data-i18n="actions.wikiCheck">Recheck source directory</button>
+        </div>
+      </section>
+      <form id="input-form" class="workspace">
+        <section class="panel input-section model-connection" aria-labelledby="connection-title">
+          <div class="connection-heading">
+            <h2 id="connection-title" data-i18n="model.title">Model connection</h2>
+            <span class="connection-badge" id="connection-status">Not connected</span>
+          </div>
+          <p class="connection-intro" id="connection-intro" data-i18n="model.intro">Works with OpenAI-compatible chat completion endpoints.</p>
+          <div class="field">
+            <label for="base-url" data-i18n="model.apiUrl">API endpoint</label>
+            <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
+              spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
+            <p class="helper" id="address-help" data-i18n="model.addressHelp">Paste a base URL or a full /chat/completions URL.</p>
+          </div>
+          <div class="field" id="key-field">
+            <label for="key" data-i18n="model.apiKey">API key</label>
+            <div class="key-row">
+              <input type="password" id="key" placeholder="Paste API key" autocomplete="off" spellcheck="false" maxlength="1024" data-i18n-placeholder="model.keyPlaceholder">
+              <button type="button" class="key-toggle" id="key-toggle" aria-label="Show API key" aria-controls="key">Show</button>
             </div>
-            <p class="connection-intro" id="connection-intro" data-i18n="model.intro">Works with OpenAI-compatible chat completion endpoints.</p>
+            <p class="helper privacy" id="key-note" data-i18n="model.keyNote">The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.</p>
+          </div>
+          <div class="field model-field" id="model-field" hidden>
+            <label for="model" data-i18n="model.availableModels">Available models</label>
+            <select id="model"></select>
+          </div>
+          <div class="field model-field" id="manual-field" hidden>
+            <label for="model-id" data-i18n="model.modelId">Model ID</label>
+            <input id="model-id" type="text" placeholder="Enter the model ID from your provider" spellcheck="false" autocomplete="off" maxlength="251" data-i18n-placeholder="model.modelIdPlaceholder">
+          </div>
+          <details class="advanced" id="advanced">
+            <summary data-i18n="model.advanced">Advanced settings</summary>
             <div class="field">
-              <label for="base-url" data-i18n="model.apiUrl">API endpoint</label>
-              <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
-                spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
-              <p class="helper" id="address-help" data-i18n="model.addressHelp">Paste a base URL or a full /chat/completions URL.</p>
+              <label for="max-tokens" data-i18n="model.maxTokens">Max output per request (tokens)</label>
+              <input id="max-tokens" type="number" min="256" max="8192" step="256" inputmode="numeric">
+              <p class="helper" data-i18n="model.maxTokensHelp">Stay within the model's context window and your account limit. The interface defaults to 2048; raise it for long articles or many at once.</p>
             </div>
-            <div class="field" id="key-field">
-              <label for="key" data-i18n="model.apiKey">API key</label>
-              <div class="key-row">
-                <input type="password" id="key" placeholder="Paste API key" autocomplete="off" spellcheck="false" maxlength="1024" data-i18n-placeholder="model.keyPlaceholder">
-                <button type="button" class="key-toggle" id="key-toggle" aria-label="Show API key" aria-controls="key">Show</button>
-              </div>
-              <p class="helper privacy" id="key-note" data-i18n="model.keyNote">The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.</p>
+          </details>
+          <button class="button primary connect-button" id="verify" type="button" disabled>Connect model</button>
+          <p class="helper destination" id="destination" hidden></p>
+          <p class="helper connection" id="connection" aria-live="polite"></p>
+        </section>
+        <section class="panel articles-input" aria-labelledby="articles-title">
+          <div class="input-section articles-heading">
+            <h2 id="articles-title" data-i18n="articles.title">Articles</h2>
+            <div class="article-tabs" id="article-tabs" role="tablist" aria-labelledby="articles-title">
+              <button id="article-tab-text" type="button" role="tab" aria-controls="article-text" aria-selected="true" data-i18n="articles.tabText">Text</button>
+              <button id="article-tab-files" type="button" role="tab" aria-controls="article-files" aria-selected="false" tabindex="-1" data-i18n="articles.tabFiles">Upload files</button>
+              <button id="article-tab-search" type="button" role="tab" aria-controls="article-search" aria-selected="false" tabindex="-1" data-i18n="articles.tabSearch">Search</button>
             </div>
-            <div class="field model-field" id="model-field" hidden>
-              <label for="model" data-i18n="model.availableModels">Available models</label>
-              <select id="model"></select>
+          </div>
+          <div class="input-section article-tab-panel" id="article-text" role="tabpanel" aria-labelledby="article-tab-text">
+            <div class="text-tools">
+              <details class="advanced import-paste" id="paste-import">
+                <summary data-i18n="import.paste">Paste a batch</summary>
+                <p class="helper" data-i18n="import.splitHelp">For pasted text, TXT and Markdown, put ---ARTICLE--- on its own line between articles. Start each article with # Title or Title: … to set its title.</p>
+                <label class="visually-hidden" for="paste-batch" data-i18n="import.pasteLabel">Pasted articles</label>
+                <textarea id="paste-batch" rows="4" data-i18n-placeholder="import.pastePlaceholder" placeholder="Paste multiple articles here"></textarea>
+                <button class="button secondary" id="preview-paste" type="button" disabled data-i18n="import.preview">Preview articles</button>
+              </details>
+              <button class="text-button" id="sample" type="button" data-i18n="articles.sample">Fill with sample</button>
             </div>
-            <div class="field model-field" id="manual-field" hidden>
-              <label for="model-id" data-i18n="model.modelId">Model ID</label>
-              <input id="model-id" type="text" placeholder="Enter the model ID from your provider" spellcheck="false" autocomplete="off" maxlength="251" data-i18n-placeholder="model.modelIdPlaceholder">
-            </div>
-            <details class="advanced" id="advanced">
-              <summary data-i18n="model.advanced">Advanced settings</summary>
-              <div class="field">
-                <label for="max-tokens" data-i18n="model.maxTokens">Max output per request (tokens)</label>
-                <input id="max-tokens" type="number" min="256" max="8192" step="256" inputmode="numeric">
-                <p class="helper" data-i18n="model.maxTokensHelp">Stay within the model's context window and your account limit. The interface defaults to 2048; raise it for long articles or many at once.</p>
-              </div>
-            </details>
-            <button class="button primary connect-button" id="verify" type="button" disabled>Connect model</button>
-            <p class="helper destination" id="destination" hidden></p>
-            <p class="helper connection" id="connection" aria-live="polite"></p>
-          </section>
-          <section class="input-section batch-search" aria-labelledby="batch-title">
-            <div class="section-heading">
-              <h2 id="batch-title" data-i18n="batch.title">Batch keyword search</h2>
-              <div class="input-actions">
-                <button class="text-button" id="batch-toggle" type="button" hidden>Show all</button>
-                <button class="text-button" id="batch-clear" type="button" hidden data-i18n="batch.clear">Clear</button>
-              </div>
-            </div>
-            <p class="helper batch-meta" data-i18n="batch.meta">US news · Bing + Google</p>
-            <div class="url-import batch-row">
-              <label for="batch-keyword" class="visually-hidden" data-i18n="aria.searchKeyword">Search keyword</label>
-              <input id="batch-keyword" type="text" placeholder="English keywords, e.g. tariff, Senate vote" autocomplete="off" spellcheck="false" maxlength="100" data-i18n-placeholder="batch.placeholder">
-              <select id="batch-count" aria-label="Number of results">
-                <option value="6" data-i18n="batch.count6">6 results</option>
-                <option value="10" selected data-i18n="batch.count10">10 results</option>
-                <option value="15" data-i18n="batch.count15">15 results</option>
-              </select>
-              <button class="button secondary" id="batch-search" type="button" data-i18n="batch.search">Search</button>
-            </div>
-            <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
-            <p class="helper batch-hint" id="batch-hint" hidden data-i18n="batch.linkHint">Every title is a link — click one to read the original article.</p>
-            <ul class="batch-results" id="batch-results" hidden></ul>
-            <button class="button primary" id="batch-run" type="button" hidden disabled>Fetch &amp; analyze selected articles</button>
-          </section>
-          <section class="input-section articles-input">
-            <div class="section-heading">
-              <h2 data-i18n="articles.title">Articles</h2>
-              <div class="input-actions">
-                <button class="text-button" id="sample" type="button" data-i18n="articles.sample">Fill with sample</button>
-                <label for="files" class="file-label" id="file-label" data-i18n="articles.import">Import .txt</label>
-              </div>
-            </div>
-            <input id="files" class="file-input" type="file" accept=".txt,text/plain" multiple>
-            <div class="url-import">
-              <label for="article-url" class="visually-hidden" data-i18n="aria.newsLink">News link</label>
-              <input id="article-url" type="url" inputmode="url" placeholder="Paste a news link to fetch the title, outlet, date and body automatically" autocomplete="off" spellcheck="false" maxlength="2048" data-i18n-placeholder="articles.urlPlaceholder">
-              <button class="button secondary" id="fetch-url" type="button" data-i18n="articles.fetch">Fetch</button>
-            </div>
-            <p class="helper fetch-status" id="fetch-status" role="status" aria-live="polite"></p>
+            <p class="helper fetch-status" id="import-status" role="status" aria-live="polite"></p>
             <div id="inputs"></div>
-            <button class="button secondary add" id="add" type="button" data-i18n="articles.add">＋ Add article</button>
-          </section>
+          </div>
+          <div class="input-section article-tab-panel" id="article-files" role="tabpanel" aria-labelledby="article-tab-files" hidden>
+            <div class="upload-entry">
+              <p data-i18n="articles.uploadNote">Upload your files, then select Extract quotations.</p>
+              <p id="uploaded-status" class="upload-status" role="status" hidden></p>
+              <div class="input-actions">
+                <button class="button secondary" id="open-import" type="button" aria-haspopup="dialog" data-i18n="articles.import">Import files</button>
+                <button class="text-button" id="clear-upload" type="button" data-i18n="upload.clear" hidden>Clear files</button>
+              </div>
+            </div>
+          </div>
+          <div class="input-section article-tab-panel" id="article-search" role="tabpanel" aria-labelledby="article-tab-search" hidden>
+            <div class="search-block">
+              <div class="section-heading">
+                <h3 data-i18n="batch.title">Batch keyword search</h3>
+                <div class="input-actions">
+                  <button class="text-button" id="batch-toggle" type="button" hidden>Show all</button>
+                  <button class="text-button" id="batch-clear" type="button" hidden data-i18n="batch.clear">Clear</button>
+                </div>
+              </div>
+              <p class="helper batch-meta" data-i18n="batch.meta">US news · Bing + Google</p>
+              <div class="url-import batch-row">
+                <label for="batch-keyword" class="visually-hidden" data-i18n="aria.searchKeyword">Search keyword</label>
+                <input id="batch-keyword" type="text" placeholder="English keywords, e.g. tariff, Senate vote" autocomplete="off" spellcheck="false" maxlength="100" data-i18n-placeholder="batch.placeholder">
+                <select id="batch-count" aria-label="Number of results" data-i18n-aria="batch.resultCount">
+                  <option value="6" data-i18n="batch.count6">6 results</option>
+                  <option value="10" selected data-i18n="batch.count10">10 results</option>
+                  <option value="15" data-i18n="batch.count15">15 results</option>
+                </select>
+                <button class="button secondary" id="batch-search" type="button" data-i18n="batch.search">Search</button>
+              </div>
+              <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
+              <p class="helper batch-hint" id="batch-hint" hidden data-i18n="batch.linkHint">Every title is a link — click one to read the original article.</p>
+              <ul class="batch-results" id="batch-results" hidden></ul>
+              <button class="button secondary" id="batch-run" type="button" hidden disabled>Add selected articles</button>
+            </div>
+            <div class="search-block">
+              <h3 data-i18n="aria.newsLink">News link</h3>
+              <div class="url-import link-row">
+                <label for="article-url" class="visually-hidden" data-i18n="aria.newsLink">News link</label>
+                <input id="article-url" type="text" inputmode="url" placeholder="Paste a news link to fetch the title, outlet, date and body automatically" autocomplete="off" spellcheck="false" maxlength="2048" data-i18n-placeholder="articles.urlPlaceholder">
+                <button class="button secondary" id="fetch-url" type="button" data-i18n="articles.fetch">Fetch</button>
+              </div>
+              <p class="helper fetch-status" id="fetch-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <dialog class="import-dialog" id="file-import" aria-labelledby="import-title" aria-describedby="import-formats import-required import-optional">
+            <div class="import-heading">
+              <h2 id="import-title" data-i18n="articles.import">Import files</h2>
+              <button class="button ghost" id="close-import" type="button" data-i18n="import.close">Close</button>
+            </div>
+            <div class="import-upload">
+              <label for="files" class="visually-hidden" data-i18n="import.chooseFiles">Choose article files</label>
+              <input id="files" class="import-picker" type="file" accept=".csv,.json,.md,.markdown,.txt" multiple autofocus>
+            </div>
+            <dl class="import-fields">
+              <dt data-i18n="import.formatsLabel">Supported formats</dt>
+              <dd id="import-formats">CSV, JSON, Markdown, TXT</dd>
+              <dt data-i18n="import.requiredLabel">Required</dt>
+              <dd id="import-required" data-i18n="import.requiredFields">For CSV and JSON, use text for the article body.</dd>
+              <dt data-i18n="import.optionalLabel">Optional</dt>
+              <dd id="import-optional" data-i18n="import.optionalFields">title, outlet and date (YYYY-MM-DD)</dd>
+            </dl>
+            <p class="helper fetch-status" id="file-import-status" role="status" aria-live="polite"></p>
+          </dialog>
           <div class="input-section run-controls">
-            <button class="button primary" id="run" type="submit" data-i18n="actions.run" disabled>Extract quotations</button>
+            <div class="run-actions">
+              <button class="button secondary" id="add" type="button" data-i18n="articles.add">＋ Add article</button>
+              <span class="meta" id="run-summary" hidden></span>
+              <button class="button primary" id="run" type="submit" data-i18n="actions.run" disabled>Extract quotations</button>
+            </div>
             <p class="helper" id="form-error" role="status"></p>
           </div>
-        </form>
-      </aside>
-      <div class="results">
-        <div class="result-actions">
+        </section>
+      </form>
+    </div>
+    <section class="results" id="analysis-results" aria-labelledby="results-title">
+      <div class="result-actions">
+        <div>
+          <h2 id="results-title" tabindex="-1" data-i18n="results.title">Analysis results</h2>
           <div class="run-state">
             <span class="state-dot" id="state-dot" aria-hidden="true"></span>
             <span id="progress" aria-live="polite">Waiting to start</span>
           </div>
-          <label class="tz-picker" for="timezone"><span data-i18n="tz.label">Times shown</span>
-            <select id="timezone">
-              <option value="both" selected data-i18n="tz.both">US Eastern + Beijing</option>
-              <option value="eastern" data-i18n="tz.eastern">US Eastern</option>
-              <option value="beijing" data-i18n="tz.beijing">Beijing time</option>
-            </select>
-          </label>
         </div>
-        <section class="panel pending-panel" id="pending-panel" hidden aria-live="polite">
-          <div class="pending-head">
-            <span class="pending-spinner" aria-hidden="true"></span>
-            <div>
-              <h2 id="pending-title" data-i18n="pending.title">Fetching and analyzing…</h2>
-              <p class="meta pending-step" id="pending-step">Preparing</p>
-            </div>
-            <strong class="pending-timer" id="pending-timer">00:00</strong>
+        <label class="tz-picker" for="timezone"><span data-i18n="tz.label">Times shown</span>
+          <select id="timezone">
+            <option value="both" selected data-i18n="tz.both">US Eastern + Beijing</option>
+            <option value="eastern" data-i18n="tz.eastern">US Eastern</option>
+            <option value="beijing" data-i18n="tz.beijing">Beijing time</option>
+          </select>
+        </label>
+      </div>
+      <section class="panel pending-panel" id="pending-panel" hidden aria-live="polite">
+        <div class="pending-head">
+          <span class="pending-spinner" aria-hidden="true"></span>
+          <div>
+            <h2 id="pending-title" data-i18n="pending.title">Analyzing articles…</h2>
+            <p class="meta pending-step" id="pending-step">Preparing</p>
           </div>
-          <div class="pending-track" aria-hidden="true"><span id="pending-fill"></span></div>
-          <p class="pending-note" data-i18n="pending.note">Articles are being fetched one by one and sent to the model for quotation extraction. Results appear on the right when this finishes; the status line above tracks each step.</p>
+          <strong class="pending-timer" id="pending-timer">00:00</strong>
+        </div>
+        <div class="pending-track" aria-hidden="true"><span id="pending-fill"></span></div>
+      </section>
+      <div id="report" class="report">
+        <div class="report-header" id="report-heading" hidden>
+          <h2 data-i18n="report.title">Quotations & Sources Report</h2><p id="report-meta"></p>
+        </div>
+        <p class="demo-note" id="demo-note" hidden data-i18n="report.demoNote">The offline sample uses illustrative text and preloaded Wikidata records. No model or external API was called.</p>
+        <div class="metric-grid">
+          <div class="metric"><span data-i18n="report.articles">Articles processed</span><strong id="article-count">—</strong></div>
+          <div class="metric"><span data-i18n="report.quotes">Quotations</span><strong id="quote-count">—</strong></div>
+          <div class="metric"><span data-i18n="report.sources">Source groups</span><strong id="source-count">—</strong></div>
+          <div class="metric metric-highlight"><span data-i18n="report.coverage">Affiliation coverage</span><strong id="coverage">—</strong></div>
+        </div>
+        <section class="panel result-panel chart-panel" id="chart-panel" hidden>
+          <div class="section-heading"><h2 data-i18n="chart.title">Batch comparison charts</h2><span class="meta" id="chart-base"></span></div>
+          <div class="chart-block" id="chart-party-block">
+            <h3 data-i18n="chart.partyTitle">① Quotations by party</h3>
+            <div class="party-chart" id="party-chart"></div>
+          </div>
+          <div class="chart-block" id="chart-outlet-block">
+            <h3 data-i18n="chart.outletTitle">② Distribution by outlet</h3>
+            <div class="outlet-chart" id="outlet-chart"></div>
+            <div class="chart-legend" id="outlet-legend" aria-label="Party legend" data-i18n-aria="chart.legendAria"></div>
+          </div>
+          <div class="chart-block" id="chart-source-block">
+            <h3 data-i18n="chart.sourceTitle">③ Top 8 sources</h3>
+            <div class="source-chart" id="source-chart"></div>
+          </div>
+          <p class="helper" data-i18n="chart.helper">① Counts only quotations with a confirmed affiliation; ② medium-gray segments and ③ gray chips mark unconfirmed affiliations.</p>
         </section>
-        <div id="report" class="report">
-          <div class="report-header" id="report-heading" hidden>
-            <h2 data-i18n="report.title">Quotations & Sources Report</h2><p id="report-meta"></p>
-          </div>
-          <p class="demo-note" id="demo-note" hidden data-i18n="report.demoNote">The offline sample uses illustrative text and preloaded Wikidata records. No model or external API was called.</p>
-          <div class="metric-grid">
-            <div class="metric"><span data-i18n="report.articles">Articles processed</span><strong id="article-count">—</strong></div>
-            <div class="metric"><span data-i18n="report.quotes">Quotations</span><strong id="quote-count">—</strong></div>
-            <div class="metric"><span data-i18n="report.sources">Source groups</span><strong id="source-count">—</strong></div>
-            <div class="metric metric-highlight"><span data-i18n="report.coverage">Affiliation coverage</span><strong id="coverage">—</strong></div>
-          </div>
-          <section class="panel result-panel chart-panel" id="chart-panel" hidden>
-            <div class="section-heading"><h2 data-i18n="chart.title">Batch comparison charts</h2><span class="meta" id="chart-base"></span></div>
-            <div class="chart-block" id="chart-party-block">
-              <h3 data-i18n="chart.partyTitle">① Quotations by party</h3>
-              <div class="party-chart" id="party-chart"></div>
-            </div>
-            <div class="chart-block" id="chart-outlet-block">
-              <h3 data-i18n="chart.outletTitle">② Distribution by outlet</h3>
-              <div class="outlet-chart" id="outlet-chart"></div>
-              <div class="chart-legend" id="outlet-legend" aria-label="Party legend" data-i18n-aria="chart.legendAria"></div>
-            </div>
-            <div class="chart-block" id="chart-source-block">
-              <h3 data-i18n="chart.sourceTitle">③ Top 8 sources</h3>
-              <div class="source-chart" id="source-chart"></div>
-            </div>
-            <p class="helper" data-i18n="chart.helper">① Counts only quotations with a confirmed affiliation; ② medium-gray segments and ③ gray chips mark unconfirmed affiliations.</p>
-          </section>
-          <section class="panel result-panel">
-            <div class="section-heading"><h2 data-i18n="dist.title">Party distribution of quoted sources</h2><span class="meta" id="distribution-base"></span></div>
-            <div class="table-scroll">
-              <table class="distribution">
-                <thead><tr><th scope="col" data-i18n="dist.colParty">Party</th><th scope="col" data-i18n="dist.colQuotes">Quotations</th><th scope="col" data-i18n="dist.colTagged">Share of confirmed</th><th scope="col" data-i18n="dist.colAll">Share of all</th></tr></thead>
-                <tbody id="distribution"></tbody>
-              </table>
-            </div>
-            <p class="helper details-line" id="unconfirmed"></p>
-            <p class="notice" id="disclaimer">Affiliation labels reflect public records returned by external APIs and automated matching. They are not human-verified—please confirm before citing.</p>
-          </section>
-          <section class="panel result-panel source-panel">
-            <div class="section-heading"><h2 data-i18n="sources.title">Source summary</h2><span class="meta" id="source-summary"></span></div>
-            <div class="legend" aria-label="Highlight legend">
-              <span class="mark-source" data-i18n="sources.legendSource">Source</span>
-              <span class="mark-cue" data-i18n="sources.legendCue">Reporting verb</span>
-              <span class="mark-object" data-i18n="sources.legendObject">Object</span>
-            </div>
-            <div id="sources" class="source-list"><p class="empty" data-i18n="sources.emptyInitial">Sources and source text appear after analysis.</p></div>
-            <ul class="batch-issues" id="batch-issues" hidden></ul>
-          </section>
+        <div class="panel outlet-filter" id="outlet-filter" hidden>
+          <label for="outlet-view">
+            <span data-i18n="outlet.filter">View by outlet</span>
+            <select id="outlet-view" aria-controls="party-distribution-panel source-summary-panel"></select>
+          </label>
+          <p class="meta" id="outlet-caption" role="status"></p>
         </div>
-        <section class="panel download-panel" aria-labelledby="download-title">
-          <div class="download-heading">
-            <h2 id="download-title" data-i18n="download.title">Download results</h2>
-            <p class="helper" id="download-state" aria-live="polite">Downloads unlock after analysis.</p>
+        <section class="panel result-panel" id="party-distribution-panel">
+          <div class="section-heading"><h2 data-i18n="dist.title">Party distribution of quoted sources</h2><span class="meta" id="distribution-base"></span></div>
+          <div class="table-scroll">
+            <table class="distribution">
+              <thead><tr><th scope="col" data-i18n="dist.colParty">Party</th><th scope="col" data-i18n="dist.colQuotes">Quotations</th><th scope="col" data-i18n="dist.colTagged">Share of confirmed</th><th scope="col" data-i18n="dist.colAll">Share of all</th></tr></thead>
+              <tbody id="distribution"></tbody>
+            </table>
           </div>
-          <div class="download-actions">
-            <button class="button primary" data-format="csv" type="button" disabled data-i18n="download.csv">CSV table</button>
-            <button class="button secondary" data-format="json" type="button" disabled data-i18n="download.json">JSON data</button>
-            <button class="button secondary" data-format="html" type="button" disabled data-i18n="download.html">HTML report</button>
+          <p class="helper details-line" id="unconfirmed"></p>
+          <p class="notice" id="disclaimer">Affiliation labels reflect public records returned by external APIs and automated matching. They are not human-verified—please confirm before citing.</p>
+        </section>
+        <section class="panel result-panel source-panel" id="source-summary-panel">
+          <div class="section-heading"><h2 data-i18n="sources.title">Source summary</h2><span class="meta" id="source-summary"></span></div>
+          <div class="legend" aria-label="Highlight legend">
+            <span class="mark-source" data-i18n="sources.legendSource">Source</span>
+            <span class="mark-cue" data-i18n="sources.legendCue">Reporting verb</span>
+            <span class="mark-object" data-i18n="sources.legendObject">Object</span>
           </div>
+          <div id="sources" class="source-list"><p class="empty" data-i18n="sources.emptyInitial">Sources and source text appear after analysis.</p></div>
+          <ul class="batch-issues" id="batch-issues" hidden></ul>
         </section>
       </div>
-    </div>
+      <section class="panel download-panel" aria-labelledby="download-title">
+        <div class="download-heading">
+          <h2 id="download-title" data-i18n="download.title">Download results</h2>
+          <p class="helper" id="download-state" aria-live="polite">Downloads unlock after analysis.</p>
+        </div>
+        <div class="download-actions">
+          <button class="button primary" data-format="csv" type="button" disabled data-i18n="download.csv">CSV table</button>
+          <button class="button secondary" data-format="json" type="button" disabled data-i18n="download.json">JSON data</button>
+          <button class="button secondary" data-format="html" type="button" disabled data-i18n="download.html">HTML report</button>
+        </div>
+        <div class="row-downloads" id="row-downloads" hidden>
+          <p class="helper" data-i18n="download.enrichedHelp">Original CSV/JSON columns with analysis added. One row per imported article.</p>
+          <div class="download-actions">
+            <button class="button secondary" data-format="enriched-csv" type="button" data-i18n="download.enrichedCsv">Enriched CSV</button>
+            <button class="button secondary" data-format="enriched-json" type="button" data-i18n="download.enrichedJson">Enriched JSON</button>
+          </div>
+        </div>
+      </section>
+    </section>
   </main>
 </body>
 </html>
