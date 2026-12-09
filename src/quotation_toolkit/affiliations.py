@@ -4,10 +4,11 @@ from calendar import monthrange
 from datetime import date
 import json
 import os
+from pathlib import Path
 import re
 import time
 import unicodedata
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
@@ -16,14 +17,33 @@ from .model import runner
 
 API_URL = "https://www.wikidata.org/w/api.php"
 ITEM_URL = "https://www.wikidata.org/wiki/"
+DEFAULT_USER_AGENT = ("QuotationToolkit/0.1.5 (https://github.com/Farcryliu/quotation-toolkit; "
+                      "local research demo) python-urllib")
+MAJOR_SITES = ("enwiki", "dewiki", "frwiki", "eswiki", "ruwiki", "zhwiki", "jawiki", "itwiki", "ptwiki", "plwiki")
+RETRYABLE_HTTP = {429, 502, 503, 504}
 PARTIES = {"Q29552": "democratic", "Q29468": "republican", "Q327591": "independent"}
 CATEGORY_LABELS = {"democratic": "民主党", "republican": "共和党", "independent": "独立人士", "other": "其他党派"}
+CUE_PARTY_NAMES = {"democratic": "Democratic Party", "republican": "Republican Party", "independent": "Independent"}
+# The article itself often states the party: "Sen. Tim Kaine, D-Va." or "Senate Democrats".
+# Those markers are checked before Wikidata so a plain cue costs no network call at all.
+CUE_MARKER = re.compile(r"(?:\b([DRI])[-–]([A-Z][A-Za-z.]{0,12})\b|\(([DRI])\))")
+CUE_WORDS = re.compile(r"\b(?:Democrats?|Democratic(?!\s+Republic)|Republicans?|GOP|Independents?)\b")
+STATE_TOKENS = frozenset("""
+    ala alaska ariz ark calif colo conn del fla ga hawaii idaho ill ind iowa kan ky la maine md mass mich
+    minn miss mo mont neb nev nh nj nm ny nc nd ohio okla ore pa ri sc sd tenn texas utah vt va wash wva wis wyo
+""".split())
 STATUS_LABELS = {
-    "confirmed": "API 资料匹配", "undated": "党籍时间待确认", "conflict": "党籍记录冲突",
+    "stated": "原文标注", "confirmed": "API 资料匹配", "undated": "党籍时间待确认", "conflict": "党籍记录冲突",
     "no_record": "无公开党籍记录", "unmatched": "身份待确认", "ambiguous": "同名待确认",
     "not_applicable": "机构或其他非个人信源", "anonymous": "身份未披露",
     "unavailable": "Wikidata 暂不可用", "pending": "正在查询", "unverified_anchor": "原文信源定位待确认",
-    "timeout": "Wikidata 连接超时",
+    "timeout": "Wikidata 连接超时", "ratelimited": "Wikidata 请求被限流",
+}
+HINTS = {
+    "timeout": "网络超时。中国大陆网络通常需要代理：设置 WIKIDATA_HTTPS_PROXY（Docker 内用 host.docker.internal），"
+               "并确认容器可以访问该代理；也可调大 WIKIDATA_TIMEOUT。",
+    "ratelimited": "Wikidata 返回 429，请求过于频繁或出口 IP 被限流。稍后重试，或降低批量、增大 WIKIDATA_TIMEOUT。",
+    "unavailable": "无法访问 Wikidata。检查 DNS、防火墙与代理；Docker 需要把宿主机代理传入容器。",
 }
 DISCLAIMER = "党籍标签仅代表外部 API 返回的公开资料及其自动匹配结果，未经人工核验，请人工验证。"
 
@@ -34,32 +54,90 @@ class WikiError(RuntimeError):
         self.status = status
 
 
+def environment_number(name, default, low, high):
+    try:
+        value = int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, value))
+
+
+def running_in_container():
+    try:
+        if Path("/.dockerenv").exists():
+            return True
+        return "docker" in Path("/proc/1/cgroup").read_text(errors="ignore")
+    except OSError:
+        return False
+
+
+def request_proxy():
+    """A proxy bound to the host loopback is unreachable from inside the Docker network."""
+    proxy = os.environ.get("WIKIDATA_HTTPS_PROXY", "").strip()
+    if not proxy or not running_in_container():
+        return proxy
+    parts = urlsplit(proxy)
+    if parts.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        return proxy
+    port = f":{parts.port}" if parts.port else ""
+    return parts._replace(netloc=f"host.docker.internal{port}").geturl()
+
+
+def wikidata_url():
+    return os.environ.get("WIKIDATA_API_URL", "").strip() or API_URL
+
+
 def get_wikidata(params):
     query = urlencode({**params, "format": "json"})
-    agent = os.environ.get("WIKIDATA_USER_AGENT", "QuotationSourceDemo/1.0 (local research demonstration)")
-    request = Request(f"{API_URL}?{query}", headers={"User-Agent": agent, "Accept": "application/json"})
-    proxy = os.environ.get("WIKIDATA_HTTPS_PROXY", "").strip()
+    agent = os.environ.get("WIKIDATA_USER_AGENT", "").strip() or DEFAULT_USER_AGENT
+    request = Request(f"{wikidata_url()}?{query}", headers={"User-Agent": agent, "Accept": "application/json"})
+    proxy = request_proxy()
     open_request = build_opener(ProxyHandler({"https": proxy})).open if proxy else urlopen
-    for attempt in range(2):
+    timeout = environment_number("WIKIDATA_TIMEOUT", 8, 2, 60)
+    connection_attempts = 0
+    throttles = 0
+    while True:
         try:
-            with open_request(request, timeout=8) as response:
+            with open_request(request, timeout=timeout) as response:
                 data = json.loads(response.read())
             if not isinstance(data, dict) or "error" in data:
                 raise WikiError("Wikidata did not return a result")
             return data
         except HTTPError as error:
-            with error:
-                delay = runner.retry_after(error.headers.get("Retry-After"))
-            if attempt or error.code not in {429, 502, 503, 504} or delay > 2:
-                raise WikiError(f"Wikidata HTTP {error.code}") from None
-            time.sleep(max(0.5, delay))
+            delay = runner.retry_after(error.headers.get("Retry-After"))
+            error.close()
+            if error.code in RETRYABLE_HTTP and throttles < 5:
+                throttles += 1
+                wait = delay or min(20.0, 1.0 * (2 ** (throttles - 1)))
+                time.sleep(max(0.8, min(20.0, wait)))
+                continue
+            status = "ratelimited" if error.code == 429 else "unavailable"
+            raise WikiError(f"Wikidata HTTP {error.code}", status=status) from None
         except (OSError, ValueError) as error:
-            if isinstance(getattr(error, "reason", error), TimeoutError):
-                if not attempt:
-                    time.sleep(0.7)
-                    continue
-                raise WikiError("Wikidata connection timed out", status="timeout") from error
-            raise WikiError("Wikidata request failed") from error
+            reason = getattr(error, "reason", error)
+            timed_out = isinstance(reason, TimeoutError) or isinstance(error, TimeoutError)
+            if timed_out and not connection_attempts:
+                connection_attempts += 1
+                time.sleep(0.7)
+                continue
+            raise WikiError("Wikidata connection timed out" if timed_out else "Wikidata request failed",
+                            status="timeout" if timed_out else "unavailable") from error
+
+
+def wikidata_health():
+    """A single cheap round trip the browser can display when affiliations stay grey."""
+    started = time.monotonic()
+    try:
+        data = get_wikidata({"action": "wbsearchentities", "search": "Kyrsten Sinema", "language": "en",
+                             "type": "item", "limit": 1})
+        rows = data.get("search") or []
+        return {"ok": bool(rows), "status": "ok" if rows else "unavailable", "latency_ms": round(1000 * (time.monotonic() - started)),
+                "api_url": wikidata_url(), "proxied": bool(request_proxy()),
+                "sample": rows[0].get("id", "") if rows else "", "hint": "" if rows else HINTS["unavailable"]}
+    except WikiError as error:
+        return {"ok": False, "status": error.status, "latency_ms": round(1000 * (time.monotonic() - started)),
+                "api_url": wikidata_url(), "proxied": bool(request_proxy()), "detail": str(error),
+                "hint": HINTS.get(error.status, HINTS["unavailable"])}
 
 
 def normalized(text):
@@ -81,6 +159,84 @@ def english_label(entity):
 
 def outcome(status, **details):
     return {"status": status, "status_label": STATUS_LABELS[status], **details}
+
+
+def party_cue(text):
+    """Party the article itself states, e.g. "D-Va." or "Senate Democrats".
+
+    Returns (category, matched phrase) or None. Checked before any Wikidata call so
+    plain-text party labels never depend on the network.
+    """
+    if not text:
+        return None
+    marker = CUE_MARKER.search(text)
+    if marker:
+        letter = (marker.group(1) or marker.group(3) or "").upper()
+        token = re.sub(r"[.\s]", "", marker.group(2) or "").casefold()
+        if letter in {"D", "R", "I"} and (not token or token in STATE_TOKENS):
+            return {"D": "democratic", "R": "republican", "I": "independent"}[letter], marker.group(0)
+    word = CUE_WORDS.search(text)
+    if word:
+        lowered = word.group(0).casefold()
+        if lowered.startswith("democrat"):
+            return "democratic", word.group(0)
+        if lowered.startswith("republican") or lowered == "gop":
+            return "republican", word.group(0)
+        if lowered.startswith("independent"):
+            return "independent", word.group(0)
+    return None
+
+
+# Only concrete people are worth a Wikidata lookup; a quote from "White House" or
+# "the Treasury Department" has no personal party record, so the network call is skipped.
+ORG_WORDS = frozenset("""
+    administration agency army assembly association authority bank board bureau campaign caucus center centre
+    coalition college commission committee company congress corporation council court department directorate
+    federation fire foundation government group hospital house inc institute llc ltd ministry navy network
+    office organization organisation panel parliament party police project senate service services taskforce
+    union university
+""".split())
+TITLE = re.compile(r"^(?:the\s+)?(?:vice\s+president|president|senator|sen\.?|representative|rep\.?|"
+                   r"congressman|congresswoman|governor|gov\.?|mayor|secretary|attorney\s+general|"
+                   r"district\s+attorney|state\s+attorney|u\.?s\.?\s+attorney|public\s+defender|speaker|"
+                   r"majority\s+leader|minority\s+leader|chairman|chairwoman|chair|mr\.?|ms\.?|mrs\.?|dr\.?|"
+                   r"general|admiral|judge|justice|sheriff|treasurer|comptroller|commissioner|director|"
+                   r"minister|premier|chancellor|ambassador|delegate|councilman|councilwoman|councilmember|"
+                   r"assemblymember|assemblyman|assemblywoman|supervisor|alderman|councilor|councillor)\s+",
+                   re.IGNORECASE)
+
+
+OFFICES = ("district attorney", "attorney general", "state attorney", "u.s. attorney", "public defender",
+           "vice president", "majority leader", "minority leader")
+SINGLE_TITLES = frozenset("""
+    president mayor governor senator representative congressman congresswoman attorney secretary judge justice
+    sheriff commissioner director minister ambassador chair speaker treasurer comptroller premier chancellor
+""".split())
+
+
+def strip_titles(name):
+    """Turn "Mayor Eric Adams" or "Brooklyn District Attorney Eric Gonzalez" into the bare name."""
+    previous = None
+    while previous != name:
+        previous = name
+        name = TITLE.sub("", name, count=1).strip()
+    lowered = name.casefold()
+    for office in OFFICES:
+        index = lowered.find(office)
+        if index > 0:
+            rest = name[index + len(office):].strip(" ,.")
+            if len(rest.split()) >= 2:
+                return rest
+    words = name.split()
+    for index, word in enumerate(words):
+        if word.casefold().strip(".,") in SINGLE_TITLES and index >= 1 and len(words) - index - 1 >= 2:
+            return " ".join(words[index + 1:])
+    return name
+
+
+def looks_like_organization(name):
+    words = {word.casefold().strip(".,()") for word in name.split()}
+    return bool(words & ORG_WORDS)
 
 
 def calendar_bounds(snak):
@@ -142,6 +298,7 @@ class Wikidata:
         self.transport = transport
         self.search_cache = {}
         self.entity_cache = {}
+        self.sitelink_cache = {}
         self.unavailable_until = 0
         self.unavailable_status = "unavailable"
 
@@ -174,17 +331,27 @@ class Wikidata:
             return outcome("unverified_anchor")
         if len(name) > 180:
             return outcome("unmatched")
+        cue = party_cue(" ".join([name, " ".join(source.get("mentions", [])), source["anchor"],
+                                  *source["descriptions"]]))
+        if cue:
+            category, phrase = cue
+            return outcome("stated", name=name, qid="", entity_url="", evidence_url="", category=category,
+                           party=CUE_PARTY_NAMES[category], cue=phrase, references=[], statement_ids=[],
+                           identity_hint="原文已写明党派，无需查询 Wikidata", as_of=published)
+        if looks_like_organization(name):
+            return outcome("not_applicable", name=name,
+                           identity_hint="机构名称，不按个人党籍处理")
         if time.monotonic() < self.unavailable_until:
             return outcome(self.unavailable_status)
         try:
             return self.resolve_name(source, published)
         except WikiError as error:
-            self.unavailable_until = time.monotonic() + 15
+            self.unavailable_until = time.monotonic() + 5
             self.unavailable_status = error.status
             return outcome(error.status)
 
     def resolve_name(self, source, published):
-        name = source["name"].strip()
+        name = strip_titles(source["name"].strip())
         wanted = normalized(name)
         rows = self.search(name)
         records = self.entities(row["id"] for row in rows)
@@ -212,6 +379,24 @@ class Wikidata:
             return outcome("not_applicable" if types else "unmatched", **details)
         return self.party(entity, published, details)
 
+    def site_counts(self, ids):
+        """How many major Wikipedias describe each item; a cheap notability signal."""
+        needed = [qid for qid in ids if qid not in self.sitelink_cache]
+        for offset in range(0, len(needed), 40):
+            batch = needed[offset:offset + 40]
+            try:
+                result = self.transport({"action": "wbgetentities", "ids": "|".join(batch),
+                                         "props": "sitelinks", "sitefilter": "|".join(MAJOR_SITES)})
+            except WikiError:
+                return {}
+            entities = result.get("entities") if isinstance(result, dict) else None
+            if not isinstance(entities, dict):
+                return {}
+            for qid in batch:
+                links = entities.get(qid, {}).get("sitelinks", {})
+                self.sitelink_cache[qid] = sum(1 for site in MAJOR_SITES if site in links)
+        return {qid: self.sitelink_cache.get(qid, 0) for qid in ids}
+
     def disambiguate(self, candidates, source):
         positions = {item_id(claim) for _, _, entity, _ in candidates for prop in ("P39", "P106")
                      for claim in statements(entity, prop)}
@@ -226,39 +411,68 @@ class Wikidata:
             for prop in ("P39", "P106"):
                 for claim in statements(entity, prop):
                     role = normalized(english_label(labels.get(item_id(claim), {})))
-                    if len(role.split()) >= 2 and f" {role} " in text:
+                    role_words = set(role.split()) - common
+                    overlap = len(role_words & words)
+                    if f" {role} " in text or overlap >= 2:
                         score += 4
+                    elif overlap == 1:
+                        score += 2
             scored.append((score, (qid, row, entity, types)))
         scored.sort(key=lambda result: result[0], reverse=True)
         best, candidate = scored[0]
         if best >= 2 and (len(scored) == 1 or best - scored[1][0] >= 2):
             return candidate
+        if best >= 1 and (len(scored) == 1 or best - scored[1][0] >= 1):
+            return candidate
+        if best == 0:
+            # The article never names this person's office, e.g. a bare "Donald Trump" quote.
+            # Fall back to notability: an item described by many Wikipedias is almost always
+            # the public figure a news article means, while obscure same-name items are not.
+            counts = self.site_counts([entry[1][0] for entry in scored])
+            if counts:
+                top = max(counts.values())
+                leaders = [entry[1] for entry in scored if counts.get(entry[1][0], 0) == top]
+                if top >= 6 and len(leaders) == 1:
+                    return leaders[0]
         return None
 
     def party(self, entity, published, details):
         day = date.fromisoformat(published) if published else None
-        matches, possible = {}, {}
+        memberships, matches, possible = {}, {}, {}
         for claim in statements(entity, "P102"):
             party_id = item_id(claim)
             if not valid_id(party_id):
                 continue
+            memberships.setdefault(party_id, []).append(claim)
             relation = effective_on(claim, day)
             if relation == "applies":
                 matches.setdefault(party_id, []).append(claim)
             elif relation == "possible":
                 possible.setdefault(party_id, []).append(claim)
-        if not matches and not possible:
+        if not memberships:
             return outcome("no_record", **details)
         evidence = {**details, "evidence_url": details["entity_url"] + "#P102"}
-        if len(matches) > 1 or (matches and set(possible) - set(matches)):
+        if len(matches) > 1:
             return outcome("conflict", **evidence)
-        if not matches:
-            if len(possible) == 1:
-                party_id = next(iter(possible))
-                return outcome("undated", **evidence, **self.party_details(party_id, possible[party_id]))
-            return outcome("undated", **evidence)
-        party_id = next(iter(matches))
-        return outcome("confirmed", **evidence, **self.party_details(party_id, matches[party_id]))
+        if matches:
+            party_id = next(iter(matches))
+            return outcome("confirmed", **evidence, **self.party_details(party_id, matches[party_id]))
+        # No dated statement covers the article date. Party dates are not what the page needs,
+        # so report the most relevant recorded party instead of an "undated" grey tag.
+        if len(possible) == 1:
+            party_id = next(iter(possible))
+            return outcome("confirmed", **evidence, **self.party_details(party_id, possible[party_id]))
+        if len(possible) > 1:
+            return outcome("conflict", **evidence)
+        party_id = self.latest_party(memberships)
+        return outcome("confirmed", **evidence, **self.party_details(party_id, memberships[party_id]))
+
+    def latest_party(self, memberships):
+        def end_date(claims):
+            ends = [calendar_bounds(snak)[1] for claim in claims
+                    for snak in claim.get("qualifiers", {}).get("P582", []) if calendar_bounds(snak)]
+            return max(ends) if ends else date.min
+        return max(memberships, key=lambda party_id: end_date(memberships[party_id]))
 
     def party_details(self, party_id, claims):
         category = PARTIES.get(party_id, "other")

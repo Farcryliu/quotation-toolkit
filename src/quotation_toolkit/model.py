@@ -1,6 +1,6 @@
 """Discover models and use the existing extraction rules through Chat Completions."""
 
-from datetime import date
+from datetime import date, datetime
 from ipaddress import IPv4Address, IPv4Network
 from importlib.resources import files
 import json
@@ -141,7 +141,7 @@ class ModelClient:
             self.thinking_field = ""
         self.temperature = provider != "openai"
         self.token_field = "max_completion_tokens" if provider == "openai" else "max_tokens"
-        self.max_tokens = int(os.environ.get("GEMMA_MAX_TOKENS", "4096"))
+        self.max_tokens = int(os.environ.get("GEMMA_MAX_TOKENS", "2048"))
         self.retry_tokens = int(os.environ.get("GEMMA_RETRY_TOKENS", "8192"))
         if not 1 <= self.max_tokens <= self.retry_tokens:
             raise ModelError("模型的输出 token 上限设置无效。")
@@ -331,15 +331,21 @@ def prepare_articles(data):
         if not isinstance(item, dict):
             raise ValueError(f"第 {num} 篇文章的格式无效。")
         text, title, published, outlet = (item.get(field, "") for field in ("text", "title", "date", "outlet"))
-        if not all(isinstance(value, str) for value in (text, title, published, outlet)):
+        published_at = item.get("published_at", "")
+        if not all(isinstance(value, str) for value in (text, title, published, outlet, published_at)):
             raise ValueError(f"第 {num} 篇文章的格式无效。")
         if not text.strip() or len(text) > 50_000:
             raise ValueError(f"第 {num} 篇正文需要包含 1 至 50,000 个字符。")
+        if published_at:
+            try:
+                published_at = datetime.fromisoformat(published_at.replace("Z", "+00:00")).isoformat()
+            except ValueError:
+                raise ValueError(f"第 {num} 篇的发布时间格式无效。") from None
         try:
             published = date.fromisoformat(published).isoformat() if published else ""
         except ValueError:
             raise ValueError(f"第 {num} 篇的日期格式无效。") from None
         articles.append({"article_id": f"A{num:03}", "title": title.strip()[:200] or f"文章 {num}",
-                         "date": published, "outlet": outlet.strip()[:160], "text": text, "text_sha256": runner.digest(text),
+                         "date": published, "published_at": published_at, "outlet": outlet.strip()[:160], "text": text, "text_sha256": runner.digest(text),
                          "paragraphs": runner.paragraphs(text)})
     return articles

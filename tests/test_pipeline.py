@@ -9,7 +9,7 @@ from urllib.error import URLError
 
 from quotation_toolkit import demo_report, report_schema
 from quotation_web.__main__ import make_server
-from quotation_toolkit.affiliations import WikiError, Wikidata, effective_on, get_wikidata
+from quotation_toolkit.affiliations import WikiError, Wikidata, effective_on, get_wikidata, party_cue
 from quotation_toolkit.analysis import annotate_sources, extracted_article, summarize
 from quotation_toolkit.evidence import article_sentences, quote_sentences
 from quotation_toolkit.example import EXAMPLES, day, entity, example_articles, example_draft, example_wikidata, membership, value
@@ -37,6 +37,27 @@ class PartyTests(unittest.TestCase):
         first, *_, last = summary["distribution"]
         self.assertEqual((first["tagged_share"], first["all_share"]), (33.3, 20.0))
         self.assertEqual((last["count"], last["tagged_share"], last["all_share"]), (2, None, 40.0))
+
+    def test_party_stated_in_article_skips_wikidata(self):
+        def never(_):
+            raise AssertionError("Wikidata must not be queried when the article states the party")
+
+        wiki = Wikidata(never)
+        source = {"name": "Tim Kaine", "anchor": "Tim Kaine", "descriptions": [],
+                  "mentions": ["Sen. Tim Kaine, D-Va."]}
+        result = wiki.resolve(source, "2026-12-01")
+        self.assertEqual((result["status"], result["category"], result["party"], result["cue"]),
+                         ("stated", "democratic", "Democratic Party", "D-Va"))
+        org = {"name": "Senate Democrats", "anchor": "Senate Democrats", "descriptions": [], "mentions": []}
+        self.assertEqual((wiki.resolve(org, "2026-12-01")["status"],
+                          wiki.resolve(org, "2026-12-01")["category"]), ("stated", "democratic"))
+
+    def test_cue_ignores_non_party_words(self):
+        self.assertIsNone(party_cue("D-Day commemorations"))
+        self.assertIsNone(party_cue("independent investigation"))
+        self.assertEqual(party_cue("Sen. Ted Cruz, R-Texas")[0], "republican")
+        self.assertEqual(party_cue("Senate Republican leaders")[0], "republican")
+        self.assertEqual(party_cue("Senator Bernie Sanders, I-Vt.")[0], "independent")
 
     def test_missing_dates_never_count_as_confirmed(self):
         claim = membership("Q29552", day(2004, 0, 0, 9), day(2022, 12, 9, 11))
@@ -267,7 +288,8 @@ class TestHTTP(unittest.TestCase):
             try:
                 conn.request("GET", "/api/config")
                 config = conn.getresponse()
-                self.assertEqual(set(json.loads(config.read())), {"disclaimer"})
+                self.assertEqual(set(json.loads(config.read())),
+                                 {"disclaimer", "max_tokens", "server_key", "max_url_chars"})
                 connection = {"key": "fixture-key", "base_url": "https://school.example/v1"}
                 conn.request("POST", "/api/check", json.dumps(connection), {"Content-Type": "application/json"})
                 check = conn.getresponse()

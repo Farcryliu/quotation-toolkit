@@ -98,6 +98,10 @@ Resolve references within the retained source expression. Keep pronouns in quote
 
 Collect titles, occupations, organizations, ages, political or stance labels, and other identity descriptions explicitly applied to the source in the article. For each description, save its original wording, the entity described, and its context. Distinguish descriptions in **this presentation's context** from those **elsewhere in the article**. With *His staff*, assign Fischl's titles to Fischl and descriptions of the staff to the staff.
 
+**Normalize person names for identity lookup.** When the article identifies a person by an office or title, put the bare personal name in `name`, record the office/title as a `descriptions` entry, and keep the full original expression in `anchor`. For *Brooklyn District Attorney Eric Gonzalez*, use `name`: `Eric Gonzalez`, anchor the exact original phrase, and add the description `Brooklyn District Attorney`. For *Mayor Eric Adams*, use `name`: `Eric Adams`. Drop honorifics and offices from `name` (President, Vice President, Mayor, Senator, Representative, Governor, District Attorney, Attorney General, Secretary, Judge, Justice, Sheriff, Commissioner, Director, Minister, Ambassador, Chair, Speaker), but never drop a title that the article uses as part of the person's only identification: if the article says only *the district attorney*, the source is that office, not an invented person.
+
+**Institutions are not people.** Keep the full institutional name as `name` for offices, agencies, departments, courts, committees, caucuses, companies, and news organizations, e.g. *Brooklyn District Attorney's Office*, *the White House*, *the Treasury Department*, *the Senate*, *Reuters*. Add a description such as `government office`, `institution`, or `news organization` when the article makes the status clear. Never treat an institutional name as a personal name and never split an office's name into a person.
+
 Ground identity and description fields in this article. Preserve explicit labels such as *pro-vaccine*. Independent stance assessment belongs to a later task.
 
 ## 6. Record unknowns and review items

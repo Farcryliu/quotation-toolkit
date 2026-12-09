@@ -90,8 +90,11 @@ Compose 默认将服务绑定到本机端口 8080。可用 `QUOTATION_PORT=8081 
 | `GEMMA_API_BASE_URL`、`GEMMA_MODEL` | 用于已部署的 CLI 私有网关预设 |
 | `GEMMA_JSON_MODE` | Gemma 的输出约束，可选 `auto`、`schema`、`json`、`prompt` |
 | `GEMMA_DISABLE_THINKING` | 默认 `1`，在接口支持时关闭 Gemma thinking |
-| `GEMMA_MAX_TOKENS`、`GEMMA_RETRY_TOKENS`、`GEMMA_TIMEOUT` | 默认输出预算 4096、截断重试预算 8192、模型 HTTP 超时 120 秒 |
+| `GEMMA_MAX_TOKENS`、`GEMMA_RETRY_TOKENS`、`GEMMA_TIMEOUT` | 默认输出预算 2048、截断重试预算 8192、模型 HTTP 超时 120 秒；页面“高级设置”里也可按本次请求覆盖 |
 | `WIKIDATA_USER_AGENT`、`WIKIDATA_HTTPS_PROXY` | 设置 Wikimedia 客户端标识和 Wikidata 专用的可选 HTTPS 代理 |
+| `WIKIDATA_API_URL`、`WIKIDATA_TIMEOUT` | 覆盖 Wikidata API 地址（默认 `https://www.wikidata.org/w/api.php`）和单次请求超时（默认 12 秒） |
+
+如果党籍一栏长期显示“Wikidata 暂不可用”“连接超时”或“请求被限流”，先打开页面右上角的信源库状态，或直接访问 `/api/wikidata-health` 查看延迟和原因。Docker 内的容器走独立网络：宿主机上的代理要写成 `http://host.docker.internal:10808` 这类容器可达的地址，而不是 `127.0.0.1`。容器访问被阻断时，可在 `.env` 中设置 `WIKIDATA_HTTPS_PROXY` 后重启。
 
 在线模式把正文发送给选定的模型服务，只将姓名或实体 ID 用于查询 Wikidata。API key 仅用于模型请求。离线样例使用示意文本和预置数据，不发外部请求。容器默认只对本机开放，应用没有账户、数据库或持久化作业队列。
 

@@ -23,6 +23,7 @@ def extracted_article(article, draft):
         entities[entity["id"]] = {
             "id": entity["id"], "name": entity["name"] if isinstance(entity["name"], str) else "UNKNOWN",
             "anchor": runner.span_text(article, entity["anchor_span"]),
+            "mentions": [],
             "descriptions": [runner.span_text(article, span) for span in entity["description_spans"] if span],
             "affiliation": outcome("pending"),
         }
@@ -35,6 +36,7 @@ def extracted_article(article, draft):
             source = entities[source_id] = {"id": source_id, "name": "UNKNOWN", "anchor": "", "descriptions": [],
                                             "affiliation": outcome("anonymous")}
         mentioned = runner.span_text(article, quote["mention_span"])
+        source.setdefault("mentions", []).append(mentioned)
         signal_spans = quote["signal_spans"]
         content_spans = quote["content_spans"]
         cue_missing = quote["signal_basis"] != "omitted" and (not signal_spans or not all(signal_spans))
@@ -54,7 +56,8 @@ def extracted_article(article, draft):
 
 
 def article_result(article):
-    return {"id": article["article_id"], "title": article["title"], "date": article["date"], "outlet": article["outlet"], "quotes": [],
+    return {"id": article["article_id"], "title": article["title"], "date": article["date"],
+            "published_at": article.get("published_at", ""), "outlet": article["outlet"], "quotes": [],
             "sources": {}, "alignment_issues": 0}
 
 
@@ -70,6 +73,7 @@ def pct(part, total):
 
 
 def summarize(articles):
+    tagged_statuses = {"confirmed", "stated"}
     parties, sources, unresolved = Counter(), {}, Counter()
     article_states = Counter(article["status"] for article in articles)
     total = 0
@@ -79,7 +83,7 @@ def summarize(articles):
             source = article["sources"][quote["source"]]
             match = source["affiliation"]
             status = match["status"]
-            if status == "confirmed":
+            if status in tagged_statuses:
                 parties[match["category"]] += 1
             else:
                 unresolved[status] += 1
@@ -88,12 +92,18 @@ def summarize(articles):
             aggregate = sources.setdefault(key, {
                 "key": key, "name": match.get("name", source["name"]), "qid": group,
                 "url": match.get("entity_url") if group else None, "quotes": 0, "articles": set(),
+                "category": match.get("category") if status in tagged_statuses else "",
                 "updates": Counter(), "types": Counter(), "quote_refs": [],
             })
             aggregate["quotes"] += 1
             aggregate["articles"].add(article["id"])
             aggregate["quote_refs"].append([article["id"], quote["id"]])
-            label = CATEGORY_LABELS[match["category"]] if status == "confirmed" else STATUS_LABELS[status]
+            if status in tagged_statuses:
+                label = CATEGORY_LABELS[match["category"]]
+                if status == "stated":
+                    label += "（原文标注）"
+            else:
+                label = STATUS_LABELS[status]
             aggregate["updates"][label] += 1
             if quote["type"] in {"direct", "indirect", "mixed"}:
                 aggregate["types"][quote["type"]] += 1

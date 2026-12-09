@@ -4,21 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>引述与信源分析</title>
+  <title>搜信源 · 美国新闻引述与信源分析</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="wrap brand"><span class="brand-icon" aria-hidden="true">“</span><span>引述与信源分析</span></div>
+    <div class="wrap brand"><span class="brand-icon" aria-hidden="true">“</span><span class="brand-name">搜信源</span><span class="brand-sub">美国新闻引述与信源分析</span></div>
   </header>
   <main class="wrap">
     <section class="hero">
       <div>
         <h1>谁在新闻中发声？</h1>
-        <p>提取英文新闻中的引述，汇总信源和可查证的党籍。</p>
+        <p>提取美国英文新闻中的引述，汇总信源和可查证的党籍。当前仅支持美国新闻。</p>
       </div>
-      <button class="button secondary" id="demo" type="button">运行离线样例</button>
+      <div class="hero-actions">
+        <button class="button secondary" id="demo" type="button">运行离线样例</button>
+        <span class="connection-badge" id="wiki-health" data-state="working" role="status" aria-live="polite">Wikidata 检测中</span>
+        <button class="button ghost" id="wiki-check" type="button">重测信源库</button>
+      </div>
     </section>
     <div class="workspace">
       <aside class="panel input-panel" aria-label="输入文本与模型连接">
@@ -28,19 +32,20 @@
               <h2 id="connection-title">模型连接</h2>
               <span class="connection-badge" id="connection-status">未连接</span>
             </div>
-            <p class="connection-intro">支持 OpenAI 兼容的聊天补全接口。</p>
+            <p class="connection-intro" id="connection-intro">支持 OpenAI 兼容的聊天补全接口。</p>
             <div class="field">
               <label for="base-url">API 地址</label>
               <input id="base-url" type="text" inputmode="url" placeholder="https://api.example.com/v1"
                 spellcheck="false" autocomplete="off" aria-describedby="address-help" maxlength="2048">
               <p class="helper" id="address-help">可粘贴 Base URL 或完整的 /chat/completions 地址。</p>
             </div>
-            <div class="field">
+            <div class="field" id="key-field">
               <label for="key">API Key</label>
               <div class="key-row">
                 <input type="password" id="key" placeholder="粘贴 API Key" autocomplete="off" spellcheck="false" maxlength="1024">
                 <button type="button" class="key-toggle" id="key-toggle" aria-label="显示 API Key" aria-controls="key">显示</button>
               </div>
+              <p class="helper privacy" id="key-note">密钥只保存在本页内存，刷新即清除；不会写入日志或磁盘，也不会发给所选模型服务以外的任何地方。</p>
             </div>
             <div class="field model-field" id="model-field" hidden>
               <label for="model">可用模型</label>
@@ -50,6 +55,14 @@
               <label for="model-id">模型 ID</label>
               <input id="model-id" type="text" placeholder="填入服务商提供的模型 ID" spellcheck="false" autocomplete="off" maxlength="251">
             </div>
+            <details class="advanced" id="advanced">
+              <summary>高级设置</summary>
+              <div class="field">
+                <label for="max-tokens">单次输出上限（tokens）</label>
+                <input id="max-tokens" type="number" min="256" max="8192" step="256" inputmode="numeric">
+                <p class="helper">不要超过模型上下文与账户限额。界面默认 2048，长文或多篇时再调大。</p>
+              </div>
+            </details>
             <button class="button primary connect-button" id="verify" type="button" disabled>连接模型</button>
             <p class="helper destination" id="destination" hidden></p>
             <p class="helper connection" id="connection" aria-live="polite"></p>
@@ -63,8 +76,33 @@
               </div>
             </div>
             <input id="files" class="file-input" type="file" accept=".txt,text/plain" multiple>
+            <div class="url-import">
+              <label for="article-url" class="visually-hidden">新闻链接</label>
+              <input id="article-url" type="url" inputmode="url" placeholder="粘贴新闻链接，自动抓取标题、媒体、日期和正文" autocomplete="off" spellcheck="false" maxlength="2048">
+              <button class="button secondary" id="fetch-url" type="button">抓取</button>
+            </div>
+            <p class="helper fetch-status" id="fetch-status" role="status" aria-live="polite"></p>
             <div id="inputs"></div>
             <button class="button secondary add" id="add" type="button">＋ 添加文章</button>
+          </section>
+          <section class="input-section batch-search" aria-labelledby="batch-title">
+            <div class="section-heading">
+              <h2 id="batch-title">关键词批量检索</h2>
+              <span class="meta">美国新闻</span>
+            </div>
+            <div class="url-import batch-row">
+              <label for="batch-keyword" class="visually-hidden">搜索关键词</label>
+              <input id="batch-keyword" type="text" placeholder="英文关键词，如 tariff、Senate vote" autocomplete="off" spellcheck="false" maxlength="100">
+              <select id="batch-count" aria-label="检索条数">
+                <option value="6">6 条</option>
+                <option value="10" selected>10 条</option>
+                <option value="15">15 条</option>
+              </select>
+              <button class="button secondary" id="batch-search" type="button">检索</button>
+            </div>
+            <p class="helper fetch-status" id="batch-status" role="status" aria-live="polite"></p>
+            <ul class="batch-results" id="batch-results" hidden></ul>
+            <button class="button primary" id="batch-run" type="button" hidden disabled>抓取并分析选中文章</button>
           </section>
           <div class="input-section run-controls">
             <button class="button primary" id="run" type="submit" disabled>提取引述</button>
@@ -78,6 +116,13 @@
             <span class="state-dot" id="state-dot" aria-hidden="true"></span>
             <span id="progress" aria-live="polite">等待分析</span>
           </div>
+          <label class="tz-picker" for="timezone">时间显示
+            <select id="timezone">
+              <option value="both" selected>美东 + 北京</option>
+              <option value="eastern">美国东部</option>
+              <option value="beijing">北京时间</option>
+            </select>
+          </label>
         </div>
         <div id="report" class="report">
           <div class="report-header" id="report-heading" hidden>
@@ -90,6 +135,23 @@
             <div class="metric"><span>信源分组</span><strong id="source-count">—</strong></div>
             <div class="metric metric-highlight"><span>党籍匹配覆盖率</span><strong id="coverage">—</strong></div>
           </div>
+          <section class="panel result-panel chart-panel" id="chart-panel" hidden>
+            <div class="section-heading"><h2>批量对比图</h2><span class="meta" id="chart-base"></span></div>
+            <div class="chart-block" id="chart-party-block">
+              <h3>① 党派引述数量 / 占比</h3>
+              <div class="party-chart" id="party-chart"></div>
+            </div>
+            <div class="chart-block" id="chart-outlet-block">
+              <h3>② 按媒体分布</h3>
+              <div class="outlet-chart" id="outlet-chart"></div>
+              <div class="chart-legend" id="outlet-legend" aria-label="党派图例"></div>
+            </div>
+            <div class="chart-block" id="chart-source-block">
+              <h3>③ 信源人物 Top 8</h3>
+              <div class="source-chart" id="source-chart"></div>
+            </div>
+            <p class="helper">① 仅统计已确认党籍的引述；② 中灰色段与 ③ 的灰色胶囊代表未确认党籍。</p>
+          </section>
           <section class="panel result-panel">
             <div class="section-heading"><h2>引述信源的党派分布</h2><span class="meta" id="distribution-base"></span></div>
             <div class="table-scroll">

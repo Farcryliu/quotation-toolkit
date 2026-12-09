@@ -5,10 +5,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from quotation_toolkit.affiliations import DISCLAIMER, Wikidata
+from quotation_toolkit.affiliations import DISCLAIMER, Wikidata, wikidata_health
+from quotation_toolkit.batch import SearchError, search_news
 from quotation_toolkit.example import example_articles
+from quotation_toolkit.fetch import FetchError, fetch_article
 from quotation_toolkit.model import ModelClient, ModelError, prepare_articles
 from quotation_toolkit.pipeline import connect, run_batch
 
@@ -46,9 +48,24 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[path]
             self.respond(200, mime, (STATIC / name).read_bytes())
         elif path == "/api/config":
-            self.reply(200, {"disclaimer": DISCLAIMER})
+            self.reply(200, {"disclaimer": DISCLAIMER,
+                             "max_tokens": int(os.environ.get("GEMMA_MAX_TOKENS", "2048")),
+                             "server_key": bool(os.environ.get("QUOTATION_SERVER_KEY", "").strip()),
+                             "max_url_chars": 2048})
+        elif path == "/api/news-search":
+            query = parse_qs(urlsplit(self.path).query)
+            keyword = (query.get("keyword") or [""])[0]
+            try:
+                limit = int((query.get("limit") or ["10"])[0])
+                result = search_news(keyword, limit)
+            except (SearchError, ValueError) as error:
+                self.reply(400, {"error": str(error)})
+                return
+            self.reply(200, result)
         elif path == "/api/example":
             self.reply(200, {"articles": example_articles()})
+        elif path == "/api/wikidata-health":
+            self.reply(200, wikidata_health())
         elif path == "/health":
             self.reply(200, {"ok": True})
         else:
@@ -68,12 +85,33 @@ class Handler(BaseHTTPRequestHandler):
         return payload
 
     def get_client(self, payload):
-        return connect(payload.get("key"), provider=payload.get("provider", ""),
-                       base_url=payload.get("base_url", ""), model=payload.get("model", ""),
-                       factory=self.client_factory)
+        key = payload.get("key") or os.environ.get("QUOTATION_SERVER_KEY", "").strip()
+        client = connect(key, provider=payload.get("provider", ""),
+                         base_url=payload.get("base_url", ""), model=payload.get("model", ""),
+                         factory=self.client_factory)
+        limit = payload.get("max_tokens")
+        if isinstance(limit, int) and not isinstance(limit, bool) and 256 <= limit <= 8192:
+            client.max_tokens = limit
+            client.retry_tokens = max(client.retry_tokens, limit)
+        return client
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/api/fetch":
+            try:
+                payload = self.read_input()
+                url = payload.get("url")
+                if not isinstance(url, str) or not url.strip():
+                    raise FetchError("请先粘贴新闻链接。")
+                data = fetch_article(url)
+            except FetchError as error:
+                self.reply(400, {"error": str(error)})
+                return
+            except (json.JSONDecodeError, UnicodeError, ValueError):
+                self.reply(400, {"error": "请求内容无法解析。"})
+                return
+            self.reply(200, data)
+            return
         if path not in {"/api/check", "/api/analyze"}:
             self.reply(404, {"error": "这个接口不存在。"})
             return
