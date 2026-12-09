@@ -124,6 +124,18 @@
             </select>
           </label>
         </div>
+        <section class="panel pending-panel" id="pending-panel" hidden aria-live="polite">
+          <div class="pending-head">
+            <span class="pending-spinner" aria-hidden="true"></span>
+            <div>
+              <h2 id="pending-title">正在抓取并分析…</h2>
+              <p class="meta pending-step" id="pending-step">准备中</p>
+            </div>
+            <strong class="pending-timer" id="pending-timer">00:00</strong>
+          </div>
+          <div class="pending-track" aria-hidden="true"><span id="pending-fill"></span></div>
+          <p class="pending-note">正在逐篇抓取正文并调用模型提取引述，这段时间右半边不会有结果，请稍候；上方状态栏也会同步当前步骤。</p>
+        </section>
         <div id="report" class="report">
           <div class="report-header" id="report-heading" hidden>
             <h2>引述与信源报告</h2><p id="report-meta"></p>

@@ -451,11 +451,13 @@ async function runBatch() {
   if (!picked.length || busy || fetching || !verified) return;
   fetching = true;
   updateForm();
+  startPending(`抓取正文 1/${picked.length}…`);
   let ok = 0;
   let failed = 0;
   for (const [index, item] of picked.entries()) {
     $("batch-status").textContent = `抓取正文 ${index + 1}/${picked.length} · ${item.outlet || item.title}`;
     $("batch-status").className = "helper fetch-status";
+    updatePending($("batch-status").textContent, (index + 1) / picked.length * 0.3);
     try {
       const data = await fetchJSON("/api/fetch", { url: item.url });
       let text = data.text || "";
@@ -475,11 +477,50 @@ async function runBatch() {
     : "所选文章都没能抓取到正文，请换几篇试试。";
   $("batch-status").className = "helper fetch-status " + (ok ? "good" : "bad");
   if (ok) run(false);
+  else stopPending();
 }
 
 function setBadge(state, message) {
   $("progress").textContent = message;
   $("state-dot").className = "state-dot" + (state ? " " + state : "");
+}
+
+let pendingTimer = 0;
+let pendingStart = 0;
+
+function formatDuration(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+}
+
+function startPending(step) {
+  const panel = $("pending-panel");
+  if (!panel) return;
+  panel.hidden = false;
+  pendingStart = performance.now();
+  $("pending-step").textContent = step || "准备中…";
+  $("pending-timer").textContent = "00:00";
+  $("pending-fill").style.width = "4%";
+  clearInterval(pendingTimer);
+  pendingTimer = setInterval(() => {
+    $("pending-timer").textContent = formatDuration(Math.floor((performance.now() - pendingStart) / 1000));
+  }, 500);
+}
+
+function updatePending(step, ratio) {
+  if (!pendingStart) return;
+  if (step) $("pending-step").textContent = step;
+  if (typeof ratio === "number") {
+    $("pending-fill").style.width = Math.max(4, Math.min(100, Math.round(ratio * 100))) + "%";
+  }
+}
+
+function stopPending() {
+  clearInterval(pendingTimer);
+  pendingTimer = 0;
+  pendingStart = 0;
+  $("pending-panel").hidden = true;
 }
 
 function setBusy(value) {
@@ -767,14 +808,18 @@ function handle(message) {
     $("report-meta").textContent = message.model + " · " + new Date(message.generated_at).toLocaleString("zh-CN");
     renderIssues();
     renderSummary(message.summary);
+    updatePending(`正在分析 ${message.total} 篇文章…`, 0.35);
   } else if (message.event === "progress") {
     const phase = message.stage === "extracting" ? "正在提取引述" :
       (batchMode === "demo" ? "正在加载示例党籍" : "正在查询 Wikidata");
     setBadge("running", [phase, message.title].filter(Boolean).join(" · "));
+    updatePending([phase, message.title].filter(Boolean).join(" · "),
+      0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
   } else if (message.event === "article") {
     articles.set(message.article.id, message.article);
     renderIssues();
     renderSummary(message.summary);
+    updatePending(null, 0.35 + 0.6 * articles.size / Math.max(1, totalArticles));
   } else if (message.event === "source") {
     const article = articles.get(message.article_id);
     article.sources[message.source.id] = message.source;
@@ -784,6 +829,7 @@ function handle(message) {
     renderSummary(message.summary);
     renderChart(message.summary);
     const failed = message.summary.failed;
+    stopPending();
     setBadge(failed ? "error" : "done", failed ? "处理结束 · " + failed + " 篇失败" : "本批分析完成");
   }
 }
@@ -828,6 +874,7 @@ async function run(demo) {
   setDownloads(false);
   $("form-error").textContent = "";
   setBusy(true);
+  if ($("pending-panel").hidden) startPending(demo ? "正在加载离线样例…" : "正在提交分析…");
   setBadge("running", "正在提交分析…");
   try {
     const response = await fetch("/api/analyze", {
@@ -835,6 +882,7 @@ async function run(demo) {
     });
     await readEvents(response);
   } catch (error) {
+    stopPending();
     setBadge("error", error.message);
   } finally {
     setBusy(false);

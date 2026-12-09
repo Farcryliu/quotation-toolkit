@@ -95,6 +95,19 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .result-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .run-state { display: flex; gap: 9px; align-items: baseline; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .state-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #897d71; }
+.pending-panel { margin-top: 18px; padding: 26px 28px; border-style: dashed; background: #fffdf8; }
+.pending-head { display: flex; align-items: center; gap: 14px; }
+.pending-head h2 { font-size: 21px; margin: 0; }
+.pending-spinner { flex: none; width: 18px; height: 18px; border: 3px solid var(--sage); border-top-color: var(--brand);
+  border-radius: 50%; animation: pending-spin 900ms linear infinite; }
+.pending-step { margin: 6px 0 0; overflow-wrap: anywhere; }
+.pending-timer { margin-left: auto; font-size: 36px; font-weight: 650; line-height: 1; color: var(--brand-dark);
+  font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.pending-track { height: 8px; margin-top: 20px; border-radius: 4px; background: var(--sage); overflow: hidden; }
+.pending-track span { display: block; width: 4%; height: 100%; background: var(--brand); transition: width .4s ease; }
+.pending-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+@keyframes pending-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pending-spinner { animation: none; } }
 .state-dot.running { background: #996418; box-shadow: 0 0 0 3px #f2e4c8; }
 .state-dot.done { background: var(--brand); }
 .state-dot.error { background: var(--negative); }
