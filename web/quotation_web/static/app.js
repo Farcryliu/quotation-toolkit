@@ -32,7 +32,7 @@ const I18N = {
     "model.title": "模型连接",
     "model.intro": "支持 OpenAI 兼容的聊天补全接口。",
     "model.apiUrl": "API 地址",
-    "model.addressHelp": "可粘贴 Base URL 或完整的 /chat/completions 地址。",
+    "model.addressHelp": "可粘贴 Base URL 或完整的 /chat/completions 地址。OpenCode Go 请用 https://opencode.ai/inference/go/openai/v1",
     "model.apiKey": "API Key",
     "model.keyPlaceholder": "粘贴 API Key",
     "model.keyNote": "密钥只保存在本页内存，刷新即清除；不会写入日志或磁盘，也不会发给所选模型服务以外的任何地方。",
@@ -228,7 +228,12 @@ const I18N = {
     "status.unidentified": "未识别",
     "status.undated": "党籍时间待确认",
     "status.notApplicable": "机构或其他非个人信源",
-    "status.anonymous": "身份未披露"
+    "status.anonymous": "身份未披露",
+    "status.unavailable": "Wikidata 暂不可用",
+    "status.pending": "正在查询",
+    "status.unverifiedAnchor": "原文信源定位待确认",
+    "status.timeout": "Wikidata 连接超时",
+    "status.ratelimited": "Wikidata 请求被限流"
   },
   en: {
     "app.title": "NewsQuote · US News Quotations & Source Analysis",
@@ -251,7 +256,7 @@ const I18N = {
     "model.title": "Model connection",
     "model.intro": "Works with OpenAI-compatible chat completion endpoints.",
     "model.apiUrl": "API endpoint",
-    "model.addressHelp": "Paste a base URL or a full /chat/completions URL.",
+    "model.addressHelp": "Paste a base URL or a full /chat/completions URL. For OpenCode Go use https://opencode.ai/inference/go/openai/v1",
     "model.apiKey": "API key",
     "model.keyPlaceholder": "Paste API key",
     "model.keyNote": "The key stays in this page's memory and is cleared on refresh. It is never written to logs or disk, and never sent anywhere except the model service you choose.",
@@ -447,9 +452,16 @@ const I18N = {
     "status.unidentified": "Unidentified",
     "status.undated": "Affiliation date unconfirmed",
     "status.notApplicable": "Institution or non-personal source",
-    "status.anonymous": "Identity undisclosed"
+    "status.anonymous": "Identity undisclosed",
+    "status.unavailable": "Wikidata unavailable",
+    "status.pending": "Querying Wikidata",
+    "status.unverifiedAnchor": "Source anchor unconfirmed",
+    "status.timeout": "Wikidata timed out",
+    "status.ratelimited": "Wikidata rate-limited"
   }
 };
+
+const LANG_STORAGE_KEY = "quotation.lang.v2";
 
 function readStoredLang() {
   try {
@@ -457,9 +469,9 @@ function readStoredLang() {
     if (query === "en" || query === "zh") return query;
   } catch {}
   try {
-    return localStorage.getItem("quotation.lang") === "en" ? "en" : "zh";
+    return localStorage.getItem(LANG_STORAGE_KEY) === "zh" ? "zh" : "en";
   } catch {
-    return "zh";
+    return "en";
   }
 }
 
@@ -494,11 +506,107 @@ const statusKeys = {
   "党籍时间待确认": "status.undated", "机构或其他非个人信源": "status.notApplicable",
   "身份未披露": "status.anonymous", "文章已述": "status.stated",
   "未匹配": "status.unmatched", "未识别": "status.unidentified", "未确认": "chip.unconfirmed",
-  "未确认党籍": "party.none"
+  "未确认党籍": "party.none",
+  "Wikidata 暂不可用": "status.unavailable", "正在查询": "status.pending",
+  "原文信源定位待确认": "status.unverifiedAnchor",
+  "Wikidata 连接超时": "status.timeout", "Wikidata 请求被限流": "status.ratelimited"
 };
 
 function localizeStatus(label) {
   return Object.hasOwn(statusKeys, label) ? t(statusKeys[label]) : label;
+}
+
+// The API replies in Chinese. Translate the common messages so the English UI never shows Chinese.
+const EN_SERVER_EXACT = [
+  ["这个页面不存在。", "This page does not exist."],
+  ["请在本地演示页面提交请求。", "Submit requests from the local demo page."],
+  ["请求需要使用 JSON。", "Requests must use JSON."],
+  ["本批文本为空，或超过 8 MB。", "The batch is empty or exceeds 8 MB."],
+  ["请求格式无效。", "Invalid request format."],
+  ["请先粘贴新闻链接。", "Paste a news link first."],
+  ["请求内容无法解析。", "The request body could not be parsed."],
+  ["这个接口不存在。", "This endpoint does not exist."],
+  ["请先连接 API 并选择模型。", "Connect an API and choose a model first."],
+  ["请粘贴有效的 API key。", "Paste a valid API key."],
+  ["连接配置无效。", "Invalid connection configuration."],
+  ["请输入 1 至 40 篇文章。", "Enter between 1 and 40 articles."],
+  ["请先调用 discover_models 查看可用模型，并传入明确的 model ID。",
+    "Call discover_models first, then pass an explicit model ID."],
+  ["请填写服务方给的 API 地址（Base URL）。", "Enter the API base URL from your provider."],
+  ["API 地址格式无效。", "Invalid API URL."],
+  ["请填写有效的 HTTPS 地址，或使用内网 IP 的 HTTP 地址。",
+    "Enter a valid HTTPS URL, or an HTTP URL on a private IP."],
+  ["API 地址只需包含协议、主机和路径。", "The API URL should contain only protocol, host and path."],
+  ["预设接口地址未配置。请填写 API 地址。", "No preset endpoint is configured. Enter an API URL."],
+  ["API 服务配置无效。", "Invalid API service configuration."],
+  ["模型 ID 格式无效。", "Invalid model ID."],
+  ["GEMMA_JSON_MODE 必须是 auto、schema、json 或 prompt。", "GEMMA_JSON_MODE must be auto, schema, json or prompt."],
+  ["模型的输出 token 上限设置无效。", "Invalid max output token setting."],
+  ["此地址拒绝了 API key。请核对地址和 key 是否来自同一个服务，或 key 是否已过期。",
+    "The endpoint rejected the API key. Check that the URL and key come from the same service and that the key has not expired."],
+  ["该 API key 没有访问该接口或模型的权限。", "This API key cannot access that endpoint or model."],
+  ["未找到 API 路径或模型 ID。请按服务方说明核对地址和模型全名。",
+    "API path or model ID not found. Check the URL and the full model name."],
+  ["模型接口请求过多，请稍后重试。", "The model endpoint is rate-limited. Try again later."],
+  ["无法连接所选模型接口，或等待响应超时。", "Could not reach the model endpoint, or the response timed out."],
+  ["模型接口返回了无法解析的响应。", "The model endpoint returned an unparsable response."],
+  ["所选接口未返回有效的 Chat Completions 响应。", "The endpoint did not return a valid Chat Completions response."],
+  ["模型输出达到 token 上限。请缩短该篇正文，或调整模型输出上限。",
+    "The model hit its token limit. Shorten the article or raise the max output tokens."],
+  ["所选模型未返回有效的引述 JSON。", "The model did not return valid quotation JSON."],
+  ["模型未返回该篇文章的引述记录。", "The model returned no quotation record for this article."],
+  ["模型返回的引述 JSON 结构无效。", "The quotation JSON structure is invalid."],
+  ["模型连接失败，未提交。", "Model connection failed; not submitted."],
+  ["请输入搜索关键词。", "Enter a search keyword."],
+  ["Bing 新闻返回了无法解析的内容。", "Bing News returned content that could not be parsed."],
+  ["Google 新闻返回了无法解析的内容。", "Google News returned content that could not be parsed."],
+  ["每次检索 1 至 30 条新闻。", "Request between 1 and 30 results per search."],
+  ["链接缺少主机名。", "The link is missing a hostname."],
+  ["出于安全考虑，只允许抓取公网新闻链接。", "For safety, only public news links can be fetched."],
+  ["链接必须以 http:// 或 https:// 开头。", "The link must start with http:// or https://."],
+  ["链接不能包含用户名或密码。", "The link must not contain a username or password."],
+  ["只支持 80 或 443 端口。", "Only ports 80 and 443 are supported."],
+  ["链接过长。", "The link is too long."],
+  ["这是 Google 新闻的跳转页，无法直接抓取正文；请点“打开原文”用浏览器阅读。",
+    "This is a Google News redirect page; open the original article in a browser instead."],
+  ["该网站暂时限流（HTTP 429），请稍后再试或手动粘贴正文。",
+    "The site temporarily rate-limited the request (HTTP 429). Try again later or paste the body manually."],
+  ["抓取网页超时，请检查链接或稍后再试。", "Fetching timed out. Check the link or try again later."],
+  ["无法访问这个链接，请检查网络或地址。", "Could not reach the link. Check the network or URL."],
+  ["这个页面没有抓到足够的正文，可能不是新闻正文页。请手动粘贴正文。",
+    "Not enough body text was found; this may not be an article page. Paste the body manually."]
+];
+const EN_SERVER_PATTERNS = [
+  [/^无法解析域名：(.*)$/, (m) => `Could not resolve host: ${m[1]}`],
+  [/^关键词不能超过 (\d+) 个字符。$/, (m) => `Keywords cannot exceed ${m[1]} characters.`],
+  [/^网页返回 HTTP (\d+)。$/, (m) => `The page returned HTTP ${m[1]}.`],
+  [/^该网站拒绝自动抓取（HTTP (\d+)），请手动粘贴正文。$/,
+    (m) => `The site blocked automated fetching (HTTP ${m[1]}). Paste the body manually.`],
+  [/^这个链接返回的是 (.+)，不是新闻网页。$/, (m) => `The link returned ${m[1]}, not a news page.`],
+  [/^第 (\d+) 篇文章的格式无效。$/, (m) => `Article ${m[1]} has an invalid format.`],
+  [/^第 (\d+) 篇正文需要包含 1 至 50,000 个字符。$/, (m) => `Article ${m[1]} body must contain 1 to 50,000 characters.`],
+  [/^第 (\d+) 篇的发布时间格式无效。$/, (m) => `Article ${m[1]} has an invalid publish time.`],
+  [/^第 (\d+) 篇的日期格式无效。$/, (m) => `Article ${m[1]} has an invalid date.`],
+  [/^检索失败，请稍后重试或换个关键词。(.*)$/,
+    (m) => `Search failed. Try again later or use another keyword.${m[1] ? " " + m[1].replace(/^（|）$/g, "") : ""}`],
+  [/^网络超时。中国大陆网络通常需要代理.*$/s,
+    "Network timeout. A proxy is often required in mainland China: set WIKIDATA_HTTPS_PROXY (use host.docker.internal inside Docker) and make sure the container can reach it; you can also raise WIKIDATA_TIMEOUT."],
+  [/^Wikidata 返回 429.*$/s,
+    "Wikidata returned 429: too many requests or the egress IP is rate-limited. Retry later, lower the batch size, or raise WIKIDATA_TIMEOUT."],
+  [/^无法访问 Wikidata。.*$/s,
+    "Cannot reach Wikidata. Check DNS, firewall and proxy; inside Docker the host proxy must be passed into the container."],
+  [/^该地址按余额计费但余额为空。.*$/s,
+    "This endpoint bills by balance but the balance is empty. OpenCode users should switch to the Go gateway URL."]
+];
+
+function localizeServerMessage(text) {
+  if (!text || lang !== "en") return text || "";
+  for (const [source, english] of EN_SERVER_EXACT) if (text === source) return english;
+  for (const [pattern, english] of EN_SERVER_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return typeof english === "function" ? english(match) : english;
+  }
+  return text;
 }
 
 function partyLabel(key, fallback) {
@@ -774,7 +882,7 @@ function renderPendingStep() {
 
 function renderBatchStatus() {
   const node = $("batch-status");
-  node.textContent = batchStatusView.raw || (batchStatusView.key ? t(batchStatusView.key, batchStatusView.params) : "");
+  node.textContent = localizeServerMessage(batchStatusView.raw) || (batchStatusView.key ? t(batchStatusView.key, batchStatusView.params) : "");
   node.className = "helper fetch-status" + (batchStatusView.cls ? " " + batchStatusView.cls : "");
 }
 
@@ -785,7 +893,7 @@ function setBatchStatus(key = "", params = null, cls = "", raw = "") {
 
 function renderFetchStatus() {
   const node = $("fetch-status");
-  node.textContent = fetchStatusView.raw || (fetchStatusView.key ? t(fetchStatusView.key, fetchStatusView.params) : "");
+  node.textContent = localizeServerMessage(fetchStatusView.raw) || (fetchStatusView.key ? t(fetchStatusView.key, fetchStatusView.params) : "");
   node.className = "helper fetch-status" + (fetchStatusView.cls ? " " + fetchStatusView.cls : "");
 }
 
@@ -795,7 +903,7 @@ function setFetchStatus(key = "", params = null, cls = "", raw = "") {
 }
 
 function renderFormError() {
-  $("form-error").textContent = formErrorView.raw || (formErrorView.key ? t(formErrorView.key, formErrorView.params) : "");
+  $("form-error").textContent = localizeServerMessage(formErrorView.raw) || (formErrorView.key ? t(formErrorView.key, formErrorView.params) : "");
 }
 
 function setFormError(key = "", params = null, raw = "") {
@@ -807,7 +915,7 @@ function renderWiki() {
   const badge = $("wiki-health");
   badge.dataset.state = wikiView.state;
   badge.textContent = wikiView.key ? t(wikiView.key, wikiView.params) : "";
-  badge.title = wikiView.raw || "";
+  badge.title = localizeServerMessage(wikiView.raw) || "";
 }
 
 function renderReportMeta() {
@@ -871,7 +979,7 @@ async function fetchJSON(url, payload) {
   } : undefined;
   const response = await fetch(url, options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || t("error.server"));
+  if (!response.ok) throw new Error(localizeServerMessage(data.error) || t("error.server"));
   return data;
 }
 
@@ -1438,7 +1546,7 @@ function renderIssues() {
   const failures = [...articles.values()].filter((article) => article.error);
   $("batch-issues").hidden = !failures.length;
   $("batch-issues").replaceChildren(...failures.map((article) =>
-    el("li", [article.outlet, article.title, article.error].filter(Boolean).join(" · "))));
+    el("li", [article.outlet, article.title, localizeServerMessage(article.error)].filter(Boolean).join(" · "))));
 }
 
 function handle(message) {
@@ -1493,7 +1601,7 @@ function handle(message) {
 async function readEvents(response) {
   if (!response.ok) {
     const data = await response.json();
-    throw new Error(data.error || t("error.analyze"));
+    throw new Error(localizeServerMessage(data.error) || t("error.analyze"));
   }
   if (!response.body) throw new Error(t("error.noStream"));
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -1637,7 +1745,7 @@ function retranslateModelOptions() {
 function applyLang(next) {
   lang = next === "en" ? "en" : "zh";
   try {
-    localStorage.setItem("quotation.lang", lang);
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
   } catch {}
   document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
   document.title = t("app.title");
