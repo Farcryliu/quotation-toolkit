@@ -186,6 +186,7 @@ a { color: var(--brand); text-underline-offset: 3px; }
 .download-actions .primary { width: auto; }
 .url-import { display: flex; gap: 6px; margin: 0 0 4px; }
 .url-import input { min-width: 0; flex: 1; }
+.url-import select { width: auto; flex: none; }
 .url-import .button { width: auto; flex: none; white-space: nowrap; }
 .fetch-status.good { color: var(--brand); }
 .fetch-status.bad { color: var(--negative); }
@@ -265,5 +266,6 @@ a { color: var(--brand); text-underline-offset: 3px; }
   .result-panel { padding: 12px; }
   .result-actions { flex-wrap: wrap; }
   .url-import { flex-direction: column; }
+  .url-import select, .url-import .button { width: 100%; }
   .tz-picker { margin-left: auto; }
 }
