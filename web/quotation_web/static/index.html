@@ -154,8 +154,9 @@
               <button class="button ghost" id="close-import" type="button" data-i18n="import.close">Close</button>
             </div>
             <div class="import-upload">
-              <label for="files" class="visually-hidden" data-i18n="import.chooseFiles">Choose article files</label>
-              <input id="files" class="import-picker" type="file" accept=".csv,.json,.md,.markdown,.txt" multiple autofocus>
+              <button class="button primary import-picker" id="choose-files" type="button" aria-describedby="file-picker-empty" data-i18n="import.chooseFiles" autofocus>Choose files</button>
+              <span class="meta" id="file-picker-empty" data-i18n="import.noFiles">No files selected</span>
+              <input id="files" type="file" accept=".csv,.json,.md,.markdown,.txt" multiple hidden>
             </div>
             <dl class="import-fields">
               <dt data-i18n="import.formatsLabel">Supported formats</dt>

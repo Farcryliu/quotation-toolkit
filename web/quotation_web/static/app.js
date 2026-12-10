@@ -109,7 +109,8 @@ const I18N = {
     "upload.queued": "已上传 {n} 篇待分析",
     "articles.sample": "填入示例",
     "articles.import": "导入文件",
-    "import.chooseFiles": "选择文章文件",
+    "import.chooseFiles": "选择文件",
+    "import.noFiles": "未选择文件",
     "import.close": "关闭",
     "import.formatsLabel": "支持格式",
     "import.requiredLabel": "必填字段",
@@ -379,7 +380,8 @@ const I18N = {
     "upload.queued": "Ready from uploaded files ({n})",
     "articles.sample": "Fill with sample",
     "articles.import": "Import files",
-    "import.chooseFiles": "Choose article files",
+    "import.chooseFiles": "Choose files",
+    "import.noFiles": "No files selected",
     "import.close": "Close",
     "import.formatsLabel": "Supported formats",
     "import.requiredLabel": "Required",
@@ -1020,7 +1022,8 @@ function updateForm() {
   $("verify").disabled = connectionLocked || !endpoint || !keyReady || (manual && !manualInput.value.trim());
   $("demo").disabled = inputLocked || checking;
   $("sample").disabled = inputLocked;
-  $("files").disabled = inputLocked;
+  $("files").disabled = $("choose-files").disabled = inputLocked;
+  $("file-picker-empty").hidden = importing;
   $("open-import").disabled = inputLocked;
   $("preview-paste").disabled = inputLocked || !$("paste-batch").value.trim();
   renderUploadState(textCount, inputLocked);
@@ -2192,6 +2195,7 @@ document.addEventListener("keydown", (event) => {
     run(false);
   }
 });
+$("choose-files").addEventListener("click", () => $("files").click());
 $("files").addEventListener("change", importFiles);
 $("open-import").addEventListener("click", () => {
   setImportStatus("");
