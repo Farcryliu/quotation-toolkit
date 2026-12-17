@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
+import threading
 import time
 import unicodedata
 from urllib.error import HTTPError, URLError
@@ -293,35 +295,186 @@ def reference_urls(statement):
     return urls
 
 
+class _WikidataDiskCache:
+    """Thread-safe persistent SQLite cache for raw Wikidata API responses."""
+
+    def __init__(self, path, ttl_seconds=7 * 86400):
+        self.path = Path(path)
+        self.ttl_seconds = ttl_seconds
+        self._lock = threading.Lock()
+        self._ready = False
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with sqlite3.connect(str(self.path), timeout=5) as conn:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS wikidata_cache "
+                    "(ns TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, ts REAL NOT NULL, "
+                    "PRIMARY KEY (ns, k))"
+                )
+            self._ready = True
+        except (OSError, sqlite3.Error):
+            self._ready = False
+
+    @classmethod
+    def from_env(cls):
+        raw = os.environ.get("WIKIDATA_CACHE_PATH", "").strip()
+        if raw.lower() in {"none", "off", "0", "false"}:
+            return None
+        path = Path(raw) if raw else Path.home() / ".cache" / "quotation_toolkit" / "wikidata_cache.sqlite3"
+        ttl = environment_number("WIKIDATA_CACHE_TTL", 7 * 86400, 0, 365 * 86400)
+        cache = cls(path, ttl_seconds=ttl)
+        return cache if cache._ready else None
+
+    def get(self, ns, key):
+        if not self._ready:
+            return None
+        now = time.time()
+        with self._lock:
+            try:
+                with sqlite3.connect(str(self.path), timeout=5) as conn:
+                    row = conn.execute(
+                        "SELECT v, ts FROM wikidata_cache WHERE ns = ? AND k = ?", (ns, key)
+                    ).fetchone()
+                if not row:
+                    return None
+                val_json, ts = row
+                if self.ttl_seconds and (now - ts) > self.ttl_seconds:
+                    return None
+                return json.loads(val_json)
+            except (OSError, sqlite3.Error, ValueError):
+                return None
+
+    def set(self, ns, key, value):
+        if not self._ready:
+            return
+        now = time.time()
+        try:
+            payload = json.dumps(value, ensure_ascii=False)
+        except (TypeError, ValueError):
+            return
+        with self._lock:
+            try:
+                with sqlite3.connect(str(self.path), timeout=5) as conn:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO wikidata_cache (ns, k, v, ts) VALUES (?, ?, ?, ?)",
+                        (ns, key, payload, now),
+                    )
+            except (OSError, sqlite3.Error):
+                pass
+
+    def get_many(self, ns, keys):
+        if not self._ready or not keys:
+            return {}
+        now = time.time()
+        found = {}
+        with self._lock:
+            try:
+                with sqlite3.connect(str(self.path), timeout=5) as conn:
+                    placeholders = ",".join("?" for _ in keys)
+                    rows = conn.execute(
+                        f"SELECT k, v, ts FROM wikidata_cache WHERE ns = ? AND k IN ({placeholders})",
+                        (ns, *keys),
+                    ).fetchall()
+                for k, val_json, ts in rows:
+                    if self.ttl_seconds and (now - ts) > self.ttl_seconds:
+                        continue
+                    try:
+                        found[k] = json.loads(val_json)
+                    except ValueError:
+                        continue
+            except (OSError, sqlite3.Error):
+                return {}
+        return found
+
+    def set_many(self, ns, mapping):
+        if not self._ready or not mapping:
+            return
+        now = time.time()
+        rows = []
+        for k, v in mapping.items():
+            try:
+                rows.append((ns, k, json.dumps(v, ensure_ascii=False), now))
+            except (TypeError, ValueError):
+                continue
+        if not rows:
+            return
+        with self._lock:
+            try:
+                with sqlite3.connect(str(self.path), timeout=5) as conn:
+                    conn.executemany(
+                        "INSERT OR REPLACE INTO wikidata_cache (ns, k, v, ts) VALUES (?, ?, ?, ?)",
+                        rows,
+                    )
+            except (OSError, sqlite3.Error):
+                pass
+
+
 class Wikidata:
-    def __init__(self, transport=get_wikidata):
+    def __init__(self, transport=get_wikidata, *, cache_path=None):
         self.transport = transport
+        self._lock = threading.Lock()
         self.search_cache = {}
         self.entity_cache = {}
         self.sitelink_cache = {}
         self.unavailable_until = 0
         self.unavailable_status = "unavailable"
+        if cache_path is not None:
+            raw = str(cache_path).strip()
+            if raw and raw.lower() not in {"none", "off", "0", "false"}:
+                cache = _WikidataDiskCache(raw)
+                self._disk_cache = cache if cache._ready else None
+            else:
+                self._disk_cache = None
+        elif transport is get_wikidata:
+            self._disk_cache = _WikidataDiskCache.from_env()
+        else:
+            self._disk_cache = None
 
     def search(self, name):
-        if name not in self.search_cache:
-            result = self.transport({"action": "wbsearchentities", "search": name, "language": "en",
-                                     "type": "item", "limit": 8})
-            if not isinstance(result.get("search"), list):
-                raise WikiError("Missing search results")
-            self.search_cache[name] = [row for row in result["search"] if valid_id(row.get("id"))]
-        return self.search_cache[name]
+        with self._lock:
+            if name in self.search_cache:
+                return self.search_cache[name]
+        if self._disk_cache is not None:
+            cached = self._disk_cache.get("search", name)
+            if isinstance(cached, list):
+                with self._lock:
+                    self.search_cache[name] = cached
+                return cached
+        result = self.transport({"action": "wbsearchentities", "search": name, "language": "en",
+                                 "type": "item", "limit": 8})
+        if not isinstance(result.get("search"), list):
+            raise WikiError("Missing search results")
+        rows = [row for row in result["search"] if valid_id(row.get("id"))]
+        with self._lock:
+            self.search_cache[name] = rows
+        if self._disk_cache is not None:
+            self._disk_cache.set("search", name, rows)
+        return rows
 
     def entities(self, ids):
         ids = list(dict.fromkeys(value for value in ids if valid_id(value)))
-        needed = [item for item in ids if item not in self.entity_cache]
+        with self._lock:
+            needed = [item for item in ids if item not in self.entity_cache]
+        if needed and self._disk_cache is not None:
+            disk_hits = self._disk_cache.get_many("entity", needed)
+            if disk_hits:
+                with self._lock:
+                    self.entity_cache.update(disk_hits)
+                needed = [item for item in needed if item not in disk_hits]
         for offset in range(0, len(needed), 40):
             batch = needed[offset:offset + 40]
             result = self.transport({"action": "wbgetentities", "ids": "|".join(batch), "languages": "en",
                                      "props": "labels|aliases|descriptions|claims|info"})
             if not isinstance(result.get("entities"), dict):
                 raise WikiError("Missing entity records")
-            self.entity_cache.update({qid: result["entities"].get(qid, {}) for qid in batch})
-        return {qid: self.entity_cache[qid] for qid in ids}
+            fetched = {qid: result["entities"].get(qid, {}) for qid in batch}
+            with self._lock:
+                self.entity_cache.update(fetched)
+            if self._disk_cache is not None:
+                self._disk_cache.set_many("entity", fetched)
+        with self._lock:
+            return {qid: self.entity_cache[qid] for qid in ids}
 
     def resolve(self, source, published):
         name = source["name"].strip()
@@ -381,7 +534,14 @@ class Wikidata:
 
     def site_counts(self, ids):
         """How many major Wikipedias describe each item; a cheap notability signal."""
-        needed = [qid for qid in ids if qid not in self.sitelink_cache]
+        with self._lock:
+            needed = [qid for qid in ids if qid not in self.sitelink_cache]
+        if needed and self._disk_cache is not None:
+            disk_hits = self._disk_cache.get_many("sitelink", needed)
+            if disk_hits:
+                with self._lock:
+                    self.sitelink_cache.update(disk_hits)
+                needed = [qid for qid in needed if qid not in disk_hits]
         for offset in range(0, len(needed), 40):
             batch = needed[offset:offset + 40]
             try:
@@ -392,10 +552,16 @@ class Wikidata:
             entities = result.get("entities") if isinstance(result, dict) else None
             if not isinstance(entities, dict):
                 return {}
+            fetched = {}
             for qid in batch:
                 links = entities.get(qid, {}).get("sitelinks", {})
-                self.sitelink_cache[qid] = sum(1 for site in MAJOR_SITES if site in links)
-        return {qid: self.sitelink_cache.get(qid, 0) for qid in ids}
+                fetched[qid] = sum(1 for site in MAJOR_SITES if site in links)
+            with self._lock:
+                self.sitelink_cache.update(fetched)
+            if self._disk_cache is not None:
+                self._disk_cache.set_many("sitelink", fetched)
+        with self._lock:
+            return {qid: self.sitelink_cache.get(qid, 0) for qid in ids}
 
     def disambiguate(self, candidates, source):
         positions = {item_id(claim) for _, _, entity, _ in candidates for prop in ("P39", "P106")

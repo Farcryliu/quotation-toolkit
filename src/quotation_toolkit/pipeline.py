@@ -1,9 +1,11 @@
 """Shared model, alignment, Wikidata and report pipeline."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import os
 import time
 
-from .affiliations import DISCLAIMER, Wikidata
+from .affiliations import DISCLAIMER, Wikidata, environment_number
 from .analysis import annotate_sources, article_result, extracted_article, normalize_name, summarize
 from .example import example_articles, example_draft, example_wikidata
 from .model import MAX_ARTICLES, ModelClient, ModelError, prepare_articles
@@ -56,6 +58,32 @@ def _apply_best_anchors(result, best):
 
 def _outlet_key(article):
     return " ".join(article["outlet"].split()).casefold()
+
+
+def _wikidata_concurrency():
+    return environment_number("WIKIDATA_CONCURRENCY", 4, 1, 8)
+
+
+def _prewarm_sources(results, wiki, cache):
+    """Resolve distinct source names concurrently before streaming article events."""
+    pending = []
+    seen = set()
+    for result in results:
+        if result["status"] != "enriching":
+            continue
+        for source in result.get("sources", {}).values():
+            key = normalize_name(source["name"])
+            if not key or key in seen or key in cache:
+                continue
+            seen.add(key)
+            pending.append((key, source, result["date"]))
+    workers = _wikidata_concurrency()
+    if len(pending) <= 1 or workers <= 1:
+        return
+    with ThreadPoolExecutor(max_workers=min(workers, len(pending))) as pool:
+        futures = [(key, pool.submit(wiki.resolve, source, published)) for key, source, published in pending]
+        for key, future in futures:
+            cache[key] = future.result()
 
 
 def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, demo_delay=0):
@@ -120,14 +148,18 @@ def run_batch(articles, client=None, *, wikidata=None, emit=None, demo=False, de
             continue
         record_article(result)
     best = best_anchors(results)
+    for result in results:
+        if result["status"] == "enriching":
+            _apply_best_anchors(result, best)
     cache = {}
+    if not demo:
+        _prewarm_sources(results, wiki, cache)
     for index, result in enumerate(results, 1):
         if result["status"] != "enriching":
             continue
         send("progress", stage="enriching", current=index, article_id=result["id"], title=result["title"])
         if demo_delay:
             time.sleep(demo_delay)
-        _apply_best_anchors(result, best)
         for source in annotate_sources(result, wiki, cache):
             if not compact:
                 send("source", snapshot=True, updated_article=result, article_id=result["id"], source=source)
